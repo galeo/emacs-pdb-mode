@@ -351,6 +351,11 @@ ATOM     13  C5  U   A   1       0.329   0.571   3.657  1.00 20.00\n")))
   :group 'data
   :prefix "pdb-")
 
+(defcustom pdb-font-lock-chunk-size 1500
+  "Maximum characters to fontify at a time in PDB buffers."
+  :type 'integer
+  :group 'pdb)
+
 (defface pdb-key1-face
   '((t :background "dim gray"))
   "Face used for pdb key fields."
@@ -1879,7 +1884,8 @@ C-M-p and C-M-n jump to the previous/next chain."
 
   ;; Get font-lock to work
   (setq-local font-lock-defaults
-              '(pdb-font-lock-keywords nil nil ((?_ . "w")))))
+              '(pdb-font-lock-keywords nil nil ((?_ . "w"))))
+  (setq-local jit-lock-chunk-size pdb-font-lock-chunk-size))
 
 (defun pdb--init-cryst1 ()
   "Initialize unit cell data from the CRYST1 record."
