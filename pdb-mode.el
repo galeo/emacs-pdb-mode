@@ -1977,8 +1977,15 @@ C-M-p and C-M-n jump to the previous/next chain."
 (defun pdb--init-cryst1 ()
   "Initialize unit cell data from the CRYST1 record."
   (save-excursion
-    (goto-char (point-min))
-    (when (re-search-forward "^CRYST1" nil t)
+    (let ((limit
+           (save-excursion
+             (goto-char (point-min))
+             (if (re-search-forward
+                  "^\\(ATOM  \\|HETATM\\|ANISOU\\)" nil t)
+                 (line-beginning-position)
+               (point-max)))))
+      (goto-char (point-min))
+      (when (re-search-forward "^CRYST1" limit t)
       (let* ((bol (line-beginning-position))
              (eol (line-end-position))
              (numeric (buffer-substring
@@ -2009,7 +2016,7 @@ C-M-p and C-M-n jump to the previous/next chain."
                 (string-trim
                  (buffer-substring
                   (+ bol 55)
-                  (min (+ bol 66) eol)))))))))
+                  (min (+ bol 66) eol))))))))))
 
 (add-hook 'pdb-mode-hook #'pdb--init-cryst1)
 
