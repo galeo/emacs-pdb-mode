@@ -464,6 +464,17 @@ ATOM     13  C5  U   A   1       0.329   0.571   3.657  1.00 20.00\n")))
   (set-buffer-modified-p nil)
   (kill-buffer buffer))
 
+(defun pdb--http-status-line ()
+  "Return the HTTP status line at the start of the current buffer."
+  (save-excursion
+    (goto-char (point-min))
+    (string-trim (buffer-substring (point) (line-end-position)))))
+
+(defun pdb--http-response-ok-p ()
+  "Return non-nil if the current buffer starts with an HTTP 2xx status."
+  (string-match-p "^HTTP/[0-9.]+ 2[0-9][0-9]"
+                  (pdb--http-status-line)))
+
 (defun pdb-hicup-sentinel (process _event)
   "Process the results from the HICUP network connection."
   (unless (process-live-p process)
@@ -473,19 +484,23 @@ ATOM     13  C5  U   A   1       0.329   0.571   3.657  1.00 20.00\n")))
       (unwind-protect
           (progn
             (pop-to-buffer buffer)
-            (let ((inhibit-read-only t))
-              (goto-char (point-min))
-              (save-excursion
-                (delete-matching-lines
-                 (concat
-                  "\\(PDB Full entry for \\|^HTTP/1.1\\|^Date:\\|^Server:"
-                  "\\|^ETag:\\|^Accept-Ranges:\\|^Last-Modified:"
-                  "\\|^Connection:\\|^Content-Type:"
-                  "\\|^Content-Length:\\|^$\\|\r\\|^END\\)")))
-              (save-excursion
-                (delete-blank-lines)))
-            (pop-to-buffer oldbuf)
-            (insert-buffer-substring buffer))
+            (if (pdb--http-response-ok-p)
+                (progn
+                  (let ((inhibit-read-only t))
+                    (goto-char (point-min))
+                    (save-excursion
+                      (delete-matching-lines
+                       (concat
+                        "\\(PDB Full entry for \\|^HTTP/1\\|^Date:\\|^Server:"
+                        "\\|^ETag:\\|^Accept-Ranges:\\|^Last-Modified:"
+                        "\\|^Connection:\\|^Content-Type:"
+                        "\\|^Content-Length:\\|^$\\|\r\\|^END\\)")))
+                    (save-excursion
+                      (delete-blank-lines)))
+                  (pop-to-buffer oldbuf)
+                  (insert-buffer-substring buffer))
+              (message "ERROR[PDB]: HICUP request failed: %s"
+                       (pdb--http-status-line))))
         (delete-process process)
         (when (buffer-live-p buffer)
           (pdb-really-kill-buffer buffer))
@@ -499,34 +514,38 @@ ATOM     13  C5  U   A   1       0.329   0.571   3.657  1.00 20.00\n")))
       (unwind-protect
           (progn
             (pop-to-buffer buffer)
-            (let ((inhibit-read-only t))
-              (goto-char (point-min))
-              (save-excursion
-                (while (re-search-forward "\\([^@]\\)<.*?>" nil t)
-                  (replace-match (concat (match-string 1) "\n") nil nil)))
-              (save-excursion
-                (while (re-search-forward "^<.*?>" nil t)
-                  (replace-match "\n" nil nil)))
-              (save-excursion
-                (while (re-search-forward "<.* .*?>" nil t)
-                  (replace-match "\n" nil nil)))
-              (save-excursion
-                (while (re-search-forward "&gt" nil t)
-                  (replace-match ">" nil nil)))
-              (save-excursion
-                (while (re-search-forward "&lt" nil t)
-                  (replace-match "<" nil nil)))
-              (save-excursion
-                (delete-matching-lines
-                 (concat
-                  "\\(PDB Full entry for \\|^HTTP/1.1\\|^Date:\\|^Server:"
-                  "\\|^ETag:\\|^Accept-Ranges:\\|^Last-Modified:"
-                  "\\|^Connection:\\|^Content-Type:"
-                  "\\|^Content-Length:\\|^$\\|\r\\)")))
-              (message
-               (concat "PDB mode: Coords/geometry courtesy of PRODRG - "
-                       "http://davapc1.bioch.dundee.ac.uk/cgi-bin/"
-                       "prodrg/prodrg.cgi"))))
+            (if (pdb--http-response-ok-p)
+                (progn
+                  (let ((inhibit-read-only t))
+                    (goto-char (point-min))
+                    (save-excursion
+                      (while (re-search-forward "\\([^@]\\)<[^>]*>" nil t)
+                        (replace-match (concat (match-string 1) "\n") nil nil)))
+                    (save-excursion
+                      (while (re-search-forward "^<[^>]*>" nil t)
+                        (replace-match "\n" nil nil)))
+                    (save-excursion
+                      (while (re-search-forward "<[^>]*>" nil t)
+                        (replace-match "\n" nil nil)))
+                    (save-excursion
+                      (while (re-search-forward "&gt" nil t)
+                        (replace-match ">" nil nil)))
+                    (save-excursion
+                      (while (re-search-forward "&lt" nil t)
+                        (replace-match "<" nil nil)))
+                    (save-excursion
+                      (delete-matching-lines
+                       (concat
+                        "\\(PDB Full entry for \\|^HTTP/1\\|^Date:\\|^Server:"
+                        "\\|^ETag:\\|^Accept-Ranges:\\|^Last-Modified:"
+                        "\\|^Connection:\\|^Content-Type:"
+                        "\\|^Content-Length:\\|^$\\|\r\\)")))
+                  (message
+                   (concat "PDB mode: Coords/geometry courtesy of PRODRG - "
+                           "http://davapc1.bioch.dundee.ac.uk/cgi-bin/"
+                           "prodrg/prodrg.cgi"))))
+              (message "ERROR[PDB]: PRODRG request failed: %s"
+                       (pdb--http-status-line))))
         (delete-process process)))))
 
 
@@ -1874,8 +1893,8 @@ Replaces residue with new one and r/t's onto N-CA-C."
     (kill-buffer (get-buffer-create (upcase c)))
     (let ((buf (get-buffer-create (upcase c))))
       (message (concat "Obtaining coordinates for " c " from PDB ..."))
-      (pdb-sub-geturl buf "oca.ebi.ac.uk" 80
-                      (concat "oca-bin/send-pdb?id=" c))
+      (pdb-sub-geturl buf "files.rcsb.org" 443
+                      (concat "download/" (upcase c) ".pdb"))
       (with-current-buffer buf
         (setq buffer-file-name (concat c ".pdb"))))))
 
@@ -1926,7 +1945,7 @@ Replaces residue with new one and r/t's onto N-CA-C."
                 (concat
                  "POST /cgi-bin/prodrg/prodrg.cgi HTTP/1.0\r\n"
                  "Host: davapc1.bioch.dundee.ac.uk\r\n"
-                 "Content-type: application/x-www-form-url-encoded\r\n"
+                 "Content-type: application/x-www-form-urlencoded\r\n"
                  "Content-length: "
                  (number-to-string (length message-string))
                  "\r\n\r\n" message-string "\r\n"))
@@ -1944,7 +1963,10 @@ Replaces residue with new one and r/t's onto N-CA-C."
         (progn
           (or
            (setq tcp-connection
-                 (open-network-stream (buffer-name buf) buf host port))
+                 (if (= port 443)
+                     (open-network-stream
+                      (buffer-name buf) buf host port :type 'tls)
+                   (open-network-stream (buffer-name buf) buf host port)))
            (error "ERROR[PDB]: Could not open connection to %s:%d"
                   host port))
           (process-send-string
@@ -2019,28 +2041,32 @@ Replaces residue with new one and r/t's onto N-CA-C."
       (unwind-protect
           (progn
             (pop-to-buffer buffer)
-            (let ((inhibit-read-only t))
-              (goto-char (point-min))
-              (save-excursion
-                (while (re-search-forward "<.*?>" nil t)
-                  (replace-match "" nil nil)))
-              (save-excursion
-                (while (re-search-forward "&gt" nil t)
-                  (replace-match ">" nil nil)))
-              (save-excursion
-                (while (re-search-forward "&lt" nil t)
-                  (replace-match "<" nil nil)))
-              (save-excursion
-                (delete-matching-lines
-                 (concat
-                  "\\(PDB Full entry for \\|^HTTP/1.1"
-                  "\\|^Date:\\|^Server:\\|^ETag:\\|^Accept-Ranges:"
-                  "\\|^Last-Modified:\\|^Connection:\\|^Content-Type:"
-                  "\\|^Content-Length:\\|^$\\|\r\\)")))
-              (pdb-mode)
-              (message
-               (concat "Coords for " (process-name process)
-                       " courtesy of PDB - http://www.ebi.ac.uk/pdb"))))
+            (if (pdb--http-response-ok-p)
+                (progn
+                  (let ((inhibit-read-only t))
+                    (goto-char (point-min))
+                    (save-excursion
+                      (while (re-search-forward "<[^>]*>" nil t)
+                        (replace-match "" nil nil)))
+                    (save-excursion
+                      (while (re-search-forward "&gt" nil t)
+                        (replace-match ">" nil nil)))
+                    (save-excursion
+                      (while (re-search-forward "&lt" nil t)
+                        (replace-match "<" nil nil)))
+                    (save-excursion
+                      (delete-matching-lines
+                       (concat
+                        "\\(PDB Full entry for \\|^HTTP/1"
+                        "\\|^Date:\\|^Server:\\|^ETag:\\|^Accept-Ranges:"
+                        "\\|^Last-Modified:\\|^Connection:\\|^Content-Type:"
+                        "\\|^Content-Length:\\|^$\\|\r\\)")))
+                  (pdb-mode)
+                  (message
+                   (concat "Coords for " (process-name process)
+                           " courtesy of PDB - http://www.ebi.ac.uk/pdb"))))
+              (message "ERROR[PDB]: PDB download failed: %s"
+                       (pdb--http-status-line))))
         (delete-process process)))))
 
 ;;;###autoload
