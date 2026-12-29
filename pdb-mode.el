@@ -1995,5 +1995,4 @@ C-M-p and C-M-n jump to the previous/next chain."
 (add-hook 'pdb-mode-hook #'pdb--init-cryst1)
 
 (provide 'pdb-mode)
-(provide 'pdb)
 ;; pdb-mode.el ends here
