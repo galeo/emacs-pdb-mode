@@ -1148,6 +1148,8 @@ If 3 numbers given, they apply to x,y and z independently."
 	         ;; keep count of atoms
 	         (setq cnt (+ cnt 1)))))
     ;; calculate average xyz and store in pdb-test-vec
+    (when (zerop cnt)
+      (user-error "ERROR[PDB]: No ATOM/HETATM records in region"))
     (setq vec (vector (/ (elt vec 0) cnt)
                       (/ (elt vec 1) cnt)
                       (/ (elt vec 2) cnt)))
