@@ -17,6 +17,8 @@
 
 (require 'transient)
 
+(declare-function pdb-mode "pdb-mode" nil)
+
 (defcustom pdb-tools-directory nil
   "Directory containing the installed pdb-tools executables.
 When nil, search `exec-path' and Conda environment bin directories."
@@ -56,10 +58,12 @@ When nil, search `exec-path' and Conda environment bin directories."
   "Return a pdb-tools command-line option for VALUE."
   (concat "-" value))
 
-(defun pdb-tools--run (script args &optional report)
-  "Run pdb-tools SCRIPT with ARGS on the active region or whole buffer.
-When REPORT is non-nil, display the command output in a separate buffer
-instead of replacing the input text.  Return the process exit status."
+(defun pdb-tools--run (script args &optional report outdir)
+  "Run pdb-tools SCRIPT with ARGS.
+On the active region or whole buffer unless OUTDIR is non-nil.
+When REPORT is non-nil, display output in a separate buffer.
+When OUTDIR is non-nil, run in that directory and leave the buffer
+unchanged.  Return the process exit status."
   (let ((exe (pdb-tools--find-executable script)))
     (unless exe
       (user-error "ERROR[PDB]: pdb-tools executable not found: %s" script))
@@ -68,6 +72,7 @@ instead of replacing the input text.  Return the process exit status."
            (end (cdr bounds))
            (out-buf (generate-new-buffer " *pdb-tools-output*"))
            (err-file (make-temp-file "pdb-tools-err-"))
+           (default-directory (or outdir default-directory))
            (status nil))
       (unwind-protect
           (progn
@@ -83,35 +88,38 @@ instead of replacing the input text.  Return the process exit status."
                      (with-temp-buffer
                        (insert-file-contents err-file)
                        (buffer-string)))))
-              (if report
-                  (let ((out (get-buffer-create
-                              (format "*pdb-tools: %s*" script))))
-                    (with-current-buffer out
-                      (let ((inhibit-read-only t))
-                        (erase-buffer)
-                        (insert stdout)
-                        (unless (equal stderr "")
-                          (insert stderr))
-                        (goto-char (point-min))))
-                    (pop-to-buffer out))
-                (if (and (integerp status) (zerop status))
-                    (progn
-                      (undo-boundary)
-                      (goto-char beg)
-                      (delete-region beg end)
+              (cond
+               (report
+                (let ((out (get-buffer-create
+                            (format "*pdb-tools: %s*" script))))
+                  (with-current-buffer out
+                    (let ((inhibit-read-only t))
+                      (erase-buffer)
                       (insert stdout)
-                      (undo-boundary)
-                      (goto-char (+ beg (length stdout)))
-                      (set-mark beg)
-                      (when (fboundp 'pdb--activate-region)
-                        (pdb--activate-region))
-                      (message "pdb-tools %s: done" script))
-                  (let ((err (and stderr (string-trim stderr))))
-                    (if (and err (not (equal err "")))
-                        (user-error
-                         "ERROR[PDB]: pdb-tools %s failed: %s" script err)
+                      (unless (equal stderr "")
+                        (insert stderr))
+                      (goto-char (point-min))))
+                  (pop-to-buffer out)))
+               ((and (integerp status) (zerop status) outdir)
+                (message "pdb-tools %s: wrote output in %s" script outdir))
+               ((and (integerp status) (zerop status))
+                (undo-boundary)
+                (goto-char beg)
+                (delete-region beg end)
+                (insert stdout)
+                (undo-boundary)
+                (goto-char (+ beg (length stdout)))
+                (set-mark beg)
+                (when (fboundp 'pdb--activate-region)
+                  (pdb--activate-region))
+                (message "pdb-tools %s: done" script))
+               (t
+                (let ((err (and stderr (string-trim stderr))))
+                  (if (and err (not (equal err "")))
                       (user-error
-                       "ERROR[PDB]: pdb-tools %s failed: %S" script status))))))
+                       "ERROR[PDB]: pdb-tools %s failed: %s" script err)
+                    (user-error
+                     "ERROR[PDB]: pdb-tools %s failed: %S" script status))))))
             status)
         (when (buffer-live-p out-buf)
           (kill-buffer out-buf))
@@ -353,6 +361,100 @@ When MULTI is non-nil, pass -multi."
   (pdb-tools--run "pdb_tofasta" (when multi '("-multi")) t)
   (message "pdb-tools tofasta finished"))
 
+(defun pdb-tools--run-with-file (script extra-file)
+  "Run SCRIPT on current input plus EXTRA-FILE using a temp file."
+  (let* ((bounds (pdb-tools--region-bounds))
+         (input-file (make-temp-file "pdb-tools-input-" nil ".pdb")))
+    (unwind-protect
+        (progn
+          (write-region (car bounds) (cdr bounds)
+                        input-file nil 'silent)
+          (pdb-tools--run script (list input-file extra-file)))
+      (delete-file input-file))))
+
+(defun pdb-tools-merge (file)
+  "Merge current input with FILE using `pdb_merge'."
+  (interactive
+   (list (transient-read-existing-file "Second PDB file: " nil nil)))
+  (pdb-tools--run-with-file "pdb_merge" file))
+
+(defun pdb-tools-intersect (file)
+  "Keep atoms shared with FILE using `pdb_intersect'."
+  (interactive
+   (list (transient-read-existing-file "Other PDB file: " nil nil)))
+  (pdb-tools--run-with-file "pdb_intersect" file))
+
+(defun pdb-tools-mkensemble (file)
+  "Combine current input with FILE as a model using `pdb_mkensemble'."
+  (interactive
+   (list (transient-read-existing-file "Other PDB file: " nil nil)))
+  (pdb-tools--run-with-file "pdb_mkensemble" file))
+
+(defun pdb-tools-splitchain (dir)
+  "Split current input by chain into DIR using `pdb_splitchain'."
+  (interactive
+   (list (transient-read-existing-directory
+          "Output directory: " default-directory nil)))
+  (pdb-tools--run "pdb_splitchain" nil nil dir))
+
+(defun pdb-tools-splitmodel (dir)
+  "Split current input by model into DIR using `pdb_splitmodel'."
+  (interactive
+   (list (transient-read-existing-directory
+          "Output directory: " default-directory nil)))
+  (pdb-tools--run "pdb_splitmodel" nil nil dir))
+
+(defun pdb-tools-splitseg (dir)
+  "Split current input by segment into DIR using `pdb_splitseg'."
+  (interactive
+   (list (transient-read-existing-directory
+          "Output directory: " default-directory nil)))
+  (pdb-tools--run "pdb_splitseg" nil nil dir))
+
+(defun pdb-tools-tocif ()
+  "Convert current input to mmCIF and display with `pdb_tocif'."
+  (interactive)
+  (pdb-tools--run "pdb_tocif" nil t)
+  (message "pdb-tools tocif finished"))
+
+(defun pdb-tools-fromcif (file)
+  "Convert mmCIF FILE to PDB with `pdb_fromcif' and display it."
+  (interactive
+   (list (transient-read-existing-file "mmCIF file: " nil nil)))
+  (let ((status (pdb-tools--run "pdb_fromcif" (list file) t)))
+    (when (and (integerp status) (zerop status))
+      (with-current-buffer "*pdb-tools: pdb_fromcif*"
+        (pdb-mode)))))
+
+(defun pdb-tools-fetch (code biounit)
+  "Fetch PDB entry CODE with `pdb_fetch'.
+When BIOUNIT is non-nil, request the first biological assembly."
+  (interactive
+   (list (pdb-tools--read-required "PDB ID (4 characters): ")
+         (yes-or-no-p "Download biological assembly? ")))
+  (let ((code (downcase (string-trim code))))
+    (unless (and (= (length code) 4)
+                 (string-match-p "^[a-z0-9]+$" code))
+      (user-error
+       "ERROR[PDB]: PDB ID must be 4 alphanumeric characters"))
+    (let ((status
+           (pdb-tools--run
+            "pdb_fetch"
+            (append (when biounit '("-biounit")) (list code))
+            t)))
+      (when (and (integerp status) (zerop status))
+        (let ((out "*pdb-tools: pdb_fetch*"))
+          (with-current-buffer out
+            (pdb-mode)
+            (setq buffer-file-name
+                  (concat code (if biounit ".pdb1" ".pdb"))))
+          (pop-to-buffer out))))))
+
+(defun pdb-tools-head (count)
+  "Keep the first COUNT coordinate records with `pdb_head'."
+  (interactive (list (read-number "Number of coordinate lines: " 100)))
+  (pdb-tools--run "pdb_head" (list (format "-%d" count))))
+
 ;;; Transient dispatch menu
 
 (transient-define-prefix pdb-tools-dispatch ()
@@ -395,7 +497,18 @@ When MULTI is non-nil, pass -multi."
    ("V" "Validate records" pdb-tools-validate)
    ("W" "Summary (wc)" pdb-tools-wc)
    ("G" "Find gaps" pdb-tools-gap)
-   ("F" "Extract FASTA" pdb-tools-tofasta)])
+   ("F" "Extract FASTA" pdb-tools-tofasta)]
+  ["Multi-file / Output"
+   ("B" "Merge with file" pdb-tools-merge)
+   ("I" "Intersect with file" pdb-tools-intersect)
+   ("K" "Make ensemble with file" pdb-tools-mkensemble)
+   ("L" "Split by chain to dir" pdb-tools-splitchain)
+   ("P" "Split by model to dir" pdb-tools-splitmodel)
+   ("U" "Split by segment to dir" pdb-tools-splitseg)
+   ("X" "Convert to mmCIF" pdb-tools-tocif)
+   ("Y" "Convert CIF file to PDB" pdb-tools-fromcif)
+   ("Z" "Fetch PDB entry" pdb-tools-fetch)
+   ("d" "Keep first N coordinates" pdb-tools-head)])
 
 (provide 'pdb-tools-transient)
 ;;; pdb-tools-transient.el ends here
