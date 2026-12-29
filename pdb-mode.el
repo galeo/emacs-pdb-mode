@@ -1158,41 +1158,41 @@ If 3 numbers given, they apply to x,y and z independently."
 (defun pdb-renumber-atoms (b e pdb-start-number)
   "Renumber selected atoms consecutively."
   (interactive "r \nnRenumber atoms, starting at?: ")
-  (if ( =  pdb-start-number 0) (setq pdb-start-number 1))
+  (if (= pdb-start-number 0) (setq pdb-start-number 1))
   (pdb-sub-defineregion b e)
   (let ((i (- pdb-start-number 1)))
-    (while (< (point) pdb-end-user-region)
-      (re-search-forward
-       "^\\(ATOM\\|HETATM\\|TER   \\|ANISOU\\)" pdb-end-user-region 1 nil)
+    (while (and (< (point) pdb-end-user-region)
+                (re-search-forward
+                 "^\\(ATOM\\|HETATM\\|TER   \\|ANISOU\\)"
+                 pdb-end-user-region t))
       (unless (string=
                (buffer-substring (line-beginning-position)
                                  (+ 6 (line-beginning-position)))
                "ANISOU")
-	    (setq i (+ 1 i)))
-      (cond ((< (point) pdb-end-user-region)
-	         (goto-char  (+ (line-beginning-position) 11))
-	         (delete-char -5)
-	         (insert (format "%5s" (int-to-string i))))))
+        (setq i (+ 1 i)))
+      (goto-char (+ (line-beginning-position) 11))
+      (delete-char -5)
+      (insert (format "%5s" (int-to-string i))))
     (pdb-sub-markregion)))
 
 (defun pdb-renumber-waters (b e pdb-start-number)
   "Renumber selected waters consecutively."
   (interactive "r \nnRenumber waters, starting at?: ")
-  (if ( =  pdb-start-number 0) (setq pdb-start-number 1))
+  (if (= pdb-start-number 0) (setq pdb-start-number 1))
   (pdb-sub-defineregion b e)
   (let ((i (- pdb-start-number 1)))
-    (while (< (point) pdb-end-user-region)
-      (re-search-forward
-       "^\\(ATOM\\|HETATM\\|TER   \\|ANISOU\\)" pdb-end-user-region 1 nil)
+    (while (and (< (point) pdb-end-user-region)
+                (re-search-forward
+                 "^\\(ATOM\\|HETATM\\|TER   \\|ANISOU\\)"
+                 pdb-end-user-region t))
       (if (string-match
            (buffer-substring (line-beginning-position)
                              (+ 6 (line-beginning-position)))
            "\\(ATOM  \\|HETATM\\)")
           (setq i (+ 1 i)))
-      (cond ((< (point) pdb-end-user-region)
-	         (goto-char (+ (line-beginning-position) 26))
-	         (delete-char -4)
-	         (insert (format "%4s" (int-to-string i))))))
+      (goto-char (+ (line-beginning-position) 26))
+      (delete-char -4)
+      (insert (format "%4s" (int-to-string i))))
     (pdb-sub-markregion)))
 
 ;;TIDY UP
