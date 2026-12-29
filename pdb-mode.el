@@ -1927,14 +1927,18 @@ Replaces residue with new one and r/t's onto N-CA-C."
   "New buffer with PDB file."
   (interactive "sPDB ID: ")
   (goto-char (line-beginning-position))
-  (let ((view-read-only nil))
-    (kill-buffer (get-buffer-create (upcase c)))
-    (let ((buf (get-buffer-create (upcase c))))
-      (message (concat "Obtaining coordinates for " c " from PDB ..."))
-      (pdb-sub-geturl buf "files.rcsb.org" 443
-                      (concat "download/" (upcase c) ".pdb"))
-      (with-current-buffer buf
-        (setq buffer-file-name (concat c ".pdb"))))))
+  (let* ((view-read-only nil)
+         (buf (get-buffer-create (upcase c))))
+    (when (buffer-modified-p buf)
+      (user-error "ERROR[PDB]: Buffer %s is modified; save or kill it first"
+                  (upcase c)))
+    (with-current-buffer buf
+      (erase-buffer))
+    (message (concat "Obtaining coordinates for " c " from PDB ..."))
+    (pdb-sub-geturl buf "files.rcsb.org" 443
+                    (concat "download/" (upcase c) ".pdb"))
+    (with-current-buffer buf
+      (setq buffer-file-name (concat c ".pdb")))))
 
 (defun pdb-new-hicup (c)
   "Insert compound from HICUP."
