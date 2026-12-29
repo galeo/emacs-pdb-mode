@@ -1205,15 +1205,13 @@ If 3 numbers given, they apply to x,y and z independently."
 (defun pdb--previous-atom-serial (pos)
   "Return serial of the last ATOM/HETATM before POS, or 0."
   (save-excursion
-    (goto-char (point-min))
-    (let ((previous 0))
-      (while (re-search-forward "^\\(ATOM  \\|HETATM\\)" pos t)
-        (setq previous
-              (string-to-number
-               (buffer-substring
-                (+ (line-beginning-position) 6)
-                (+ (line-beginning-position) 11)))))
-      previous)))
+    (goto-char pos)
+    (if (re-search-backward "^\\(ATOM  \\|HETATM\\)" nil t)
+        (string-to-number
+         (buffer-substring-no-properties
+          (+ (line-beginning-position) 6)
+          (+ (line-beginning-position) 11)))
+      0)))
 
 (defun pdb-new-residue (pdb-test-number pdb-test-string)
   "Insert residue."
