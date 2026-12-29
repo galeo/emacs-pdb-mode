@@ -1185,16 +1185,18 @@ If 3 numbers given, they apply to x,y and z independently."
   (let ((i (- pdb-start-number 1)))
     (while (and (< (point) pdb-end-user-region)
                 (re-search-forward
-                 "^\\(ATOM\\|HETATM\\|TER   \\|ANISOU\\)"
+                 "^\\(ATOM  \\|HETATM\\)"
                  pdb-end-user-region t))
-      (if (string-match
-           (buffer-substring (line-beginning-position)
-                             (+ 6 (line-beginning-position)))
-           "\\(ATOM  \\|HETATM\\)")
-          (setq i (+ 1 i)))
-      (goto-char (+ (line-beginning-position) 26))
-      (delete-char -4)
-      (insert (format "%4s" (int-to-string i))))
+      (let ((residue
+             (string-trim
+              (buffer-substring
+               (+ (line-beginning-position) 17)
+               (+ (line-beginning-position) 20)))))
+        (when (member residue '("HOH" "WAT" "H2O" "D2O" "DOD"))
+          (setq i (+ 1 i))
+          (goto-char (+ (line-beginning-position) 26))
+          (delete-char -4)
+          (insert (format "%4s" (int-to-string i))))))
     (pdb-sub-markregion)))
 
 ;;TIDY UP
