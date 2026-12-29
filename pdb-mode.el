@@ -1353,6 +1353,19 @@ If 3 numbers given, they apply to x,y and z independently."
            "\\|TRP\\|TYR\\)")))
 
 ;; MISCELLANEOUS
+(defun pdb--max-atom-serial ()
+  "Return the highest ATOM/HETATM serial in this buffer, or 0."
+  (save-excursion
+    (goto-char (point-min))
+    (let ((max-serial 0))
+      (while (re-search-forward "^\\(ATOM  \\|HETATM\\)" nil t)
+        (let ((serial (string-to-number
+                       (buffer-substring
+                        (+ (line-beginning-position) 6)
+                        (+ (line-beginning-position) 11)))))
+          (setq max-serial (max max-serial serial))))
+      max-serial)))
+
 (defun pdb-new-residue (pdb-test-number pdb-test-string)
   "Insert residue."
   (interactive "nResidue number: \nsResidue type (3-letter or 1-letter): ")
@@ -1363,8 +1376,9 @@ If 3 numbers given, they apply to x,y and z independently."
                  (assoc-string resname pdb-record-lookup))
       (user-error "ERROR[PDB]: Unknown residue type %s" pdb-test-string))
     (setq pdb-test-string resname))
-  (goto-char (line-beginning-position))
-  (setq pdb-start-user-region (point))
+  (let ((start-serial (1+ (pdb--max-atom-serial))))
+    (goto-char (line-beginning-position))
+    (setq pdb-start-user-region (point))
   (let
       ((str
 	     "ATOM      1  N   GLY A   1      -0.527   1.359   0.000  1.00 20.00           N
@@ -1374,10 +1388,12 @@ ATOM      4  O   GLY A   1       2.155   1.057   0.000  1.00 20.00           O\n
     (let ((str (concat str (cdr (assoc-string pdb-test-string pdb-record-lookup)))))
       (insert str)))
   (setq pdb-end-user-region (point))
+  (pdb-renumber-atoms pdb-start-user-region
+                      pdb-end-user-region start-serial)
   (pdb-sub-markregion)
   (pdb-change-type pdb-start-user-region pdb-end-user-region pdb-test-string)
   (pdb-change-residue pdb-start-user-region pdb-end-user-region pdb-test-number)
-  (setq pdb-test-number (+ pdb-test-number 1)))
+  (setq pdb-test-number (+ pdb-test-number 1))))
 
 (defun pdb-new-base (pdb-test-number pdb-test-string)
   "Insert base"
@@ -1389,8 +1405,9 @@ ATOM      4  O   GLY A   1       2.155   1.057   0.000  1.00 20.00           O\n
                  (assoc-string resname pdb-record-lookup))
       (user-error "ERROR[PDB]: Unknown base type %s" pdb-test-string))
     (setq pdb-test-string resname))
-  (goto-char (line-beginning-position))
-  (setq pdb-start-user-region (point))
+  (let ((start-serial (1+ (pdb--max-atom-serial))))
+    (goto-char (line-beginning-position))
+    (setq pdb-start-user-region (point))
   (let ((str
 	      "ATOM      1  P   A   A   1       0.224  -4.365   2.383  1.00 20.00
 ATOM      2  O1P A   A   1       1.336  -3.982   3.290  1.00 20.00
@@ -1406,10 +1423,12 @@ ATOM     11  O3* A   A   1       0.272  -1.450  -2.624  1.00 20.00\n"))
     (let ((str (concat str (cdr (assoc-string pdb-test-string pdb-record-lookup)))))
       (insert str)))
   (setq pdb-end-user-region (point))
+  (pdb-renumber-atoms pdb-start-user-region
+                      pdb-end-user-region start-serial)
   (pdb-sub-markregion)
   (pdb-change-type pdb-start-user-region pdb-end-user-region pdb-test-string)
   (pdb-change-residue pdb-start-user-region pdb-end-user-region pdb-test-number)
-  (setq pdb-test-number (+ pdb-test-number 1)))
+  (setq pdb-test-number (+ pdb-test-number 1))))
 
 (defun pdb-new-sequence (pdb-test-number pdb-test-string)
   "Create dummy residues from sequence.
