@@ -2140,31 +2140,39 @@ C-M-p and C-M-n jump to the previous/next chain."
 
 (add-hook 'pdb-mode-hook
           #'(lambda()
-			  ;; If CRYST1 card is present, set pdb-cell-local as a list of 6 numbers
-			  ;; Spacegroup will be picked up too if present.
-			  (save-excursion
-			    (goto-char (point-min))
-			    (if (re-search-forward "^CRYST1" nil t)
-				    (let ((str (buffer-substring (+ (line-beginning-position) 7)
-                                                 (+ (line-beginning-position) 55))))
-				      (string-match "[0-9].*[0-9]" str)
-				      (let ((str (split-string (match-string 0 str))))
-				        (setq pdb-cell-local
+              ;; If CRYST1 is present, set pdb-cell-local to 6 numbers.
+              ;; Spacegroup will be picked up too if present.
+              (save-excursion
+                (goto-char (point-min))
+                (when (re-search-forward "^CRYST1" nil t)
+                  (let* ((bol (line-beginning-position))
+                         (eol (line-end-position))
+                         (numeric (buffer-substring
+                                   (+ bol 6)
+                                   (min (+ bol 54) eol)))
+                         (tokens nil))
+                    (when (string-match "[0-9].*[0-9]" numeric)
+                      (setq tokens (split-string (match-string 0 numeric)))
+                      (when (>= (length tokens) 6)
+                        (setq pdb-cell-local
                               (list
-                               (string-to-number (elt str 0))
-                               (string-to-number (elt str 1))
-                               (string-to-number (elt str 2))
-                               (string-to-number (elt str 3))
-                               (string-to-number (elt str 4))
-                               (string-to-number (elt str 5)))))
-				      (setq pdb-spacegroup-local
-                            (buffer-substring
-                             (+ (line-beginning-position) 55)
-                             (+ (line-beginning-position) 64)))
-				      (when (eq (elt pdb-orth2frac-local 0) 0)
-                        (pdb-sub-orth2frac)
-					    (pdb-sub-frac2orth)))))))
-
+                               (string-to-number (nth 0 tokens))
+                               (string-to-number (nth 1 tokens))
+                               (string-to-number (nth 2 tokens))
+                               (string-to-number (nth 3 tokens))
+                               (string-to-number (nth 4 tokens))
+                               (string-to-number (nth 5 tokens))))))
+                    (when (> eol (+ bol 55))
+                      (setq pdb-spacegroup-local
+                            (string-trim
+                             (buffer-substring
+                              (+ bol 55)
+                              (min (+ bol 66) eol)))))
+                    (when (and tokens
+                               (>= (length tokens) 6)
+                               (eq (elt pdb-orth2frac-local 0) 0))
+                      (pdb-sub-orth2frac)
+                      (pdb-sub-frac2orth)))))))
 
 (provide 'pdb-mode)
 (provide 'pdb)
