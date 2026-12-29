@@ -131,14 +131,6 @@
 In Windows \(setq pdb-rasmol-name \"c:/Program Files/Rasmol/rw32b2a.exe\"\)
 or something similar to .emacs for windows")
 
-(defvar pdb-rasmol-filestamp nil
-  "Temporary filename for rasmol display.
-Of the form
-(concat (getenv \"PWD\")
-  \"/#TMP-emacs-rasmol\"
-  (number-to-string (elt (current-time) 1))
-  (number-to-string (emacs-pid)) \"#\")))")
-
 (defvar pdb-amino-lookup nil
   "Lookup table to convert single-letter to three-letter amino acid codes")
 
@@ -1867,8 +1859,7 @@ Replaces residue with new one and r/t's onto N-CA-C."
 ;; Process sentinels
 (defun pdb-view-sentinel (process string)
   "Process the results from the view connection."
-  (let ((temp-file (or (process-get process 'pdb-view-temp-file)
-                       pdb-rasmol-filestamp)))
+  (let ((temp-file (process-get process 'pdb-view-temp-file)))
     (when (and temp-file (file-exists-p temp-file))
       (delete-file temp-file)))
   (let ((buffer (process-buffer process)))
