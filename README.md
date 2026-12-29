@@ -25,20 +25,27 @@ My installation config:
 
 ## Optional pdb-tools integration
 
-Install the external `pdb-tools' command-line suite separately:
+Install the external `pdb-tools` command-line suite separately:
 
     pip install pdb-tools
 
-Then set `pdb-tools-directory' if the executables are not found
+Then set `pdb-tools-directory` if the executables are not found
 automatically:
 
     (setq pdb-tools-directory "/path/to/bin")
 
-Inside a PDB buffer, `C-c C-p' or `M-x pdb-tools' opens a transient menu.
+Inside a PDB buffer, `C-c C-p` or `M-x pdb-tools` opens a transient menu.
 Editing commands apply to the active region, or to the whole buffer when no
 region is active. Report commands display their output in a separate
-`*pdb-tools: ...*' buffer. The integration invokes external executables and
+`*pdb-tools: ...*` buffer. The integration invokes external executables and
 does not redistribute pdb-tools source code.
+
+Multi-file actions (`merge`, `intersect`, `mkensemble`) prompt for a second
+PDB file and replace the active region/buffer with the combined result.
+Split actions (`splitchain`, `splitmodel`, `splitseg`) prompt for an output
+directory and write files there. `tocif` displays mmCIF output, `fromcif`
+opens converted PDB in `pdb-mode`, `fetch` downloads via pdb-tools, and
+`head` keeps the first N coordinate records.
 
 ## How to customize the colors?
 You can play around with:
