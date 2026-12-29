@@ -1313,10 +1313,10 @@ If 3 numbers given, they apply to x,y and z independently."
   (interactive)
   (goto-char (point-min))
   (delete-non-matching-lines
-   (concat "^\\(ATOM  .......... "
+   (concat "^\\(ATOM  \\|HETATM\\).......... "
            "\\(ALA\\|CYS\\|ASP\\|GLU\\|PHE\\|GLY\\|HIS\\|ILE\\|LYS"
            "\\|LEU\\|MET\\|ASN\\|PRO\\|GLN\\|ARG\\|SER\\|THR\\|VAL"
-           "\\|TRP\\|TYR\\)\\|HEA\\|AU\\|[B-G]\\|[I-Z]\\)")))
+           "\\|TRP\\|TYR\\)")))
 
 ;; MISCELLANEOUS
 (defun pdb-new-residue (pdb-test-number pdb-test-string)
