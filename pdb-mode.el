@@ -1246,15 +1246,15 @@ If 3 numbers given, they apply to x,y and z independently."
   "Remove hydrogen atoms."
   (interactive "r" )
   (pdb-sub-defineregion b e)
-  (while (< (point) e)
-    (re-search-forward "^\\(ATOM  \\|HETATM\\)..... .?H.*$" e 1 nil)
-    (if (< (point) e)
-	    (progn
-	      (beginning-of-line)
-	      (setq pdb-end-user-region
-                (- pdb-end-user-region
-                   (+ 1 (- (line-end-position) (line-beginning-position)))))
-	      (kill-line))))
+  (let ((end (copy-marker pdb-end-user-region)))
+    (unwind-protect
+        (progn
+          (while (re-search-forward
+                  "^\\(ATOM  \\|HETATM\\)..... .?H.*$" end t)
+            (beginning-of-line)
+            (kill-line))
+          (setq pdb-end-user-region (marker-position end)))
+      (set-marker end nil)))
   (pdb-sub-markregion))
 
 (defun pdb-tidy-end ()
@@ -1269,29 +1269,29 @@ If 3 numbers given, they apply to x,y and z independently."
   "Reduce to poly-ALA (leave GLY as GLY)."
   (interactive "r" )
   (pdb-sub-defineregion b e)
-  (while (< (point) pdb-end-user-region)
-    (re-search-forward "^." pdb-end-user-region pdb-end-user-region nil)
-    (if (not
-         (looking-at
-          (concat
-           "TOM  .....  \\(CA\\|C \\|O \\|N \\|CB\\)  "
-           "\\(ALA\\|CYS\\|ASP\\|GLU\\|PHE\\|GLY\\|HIS\\|ILE\\|LYS"
-           "\\|LEU\\|MET\\|ASN\\|PRO\\|GLN\\|ARG\\|SER\\|THR\\|VAL"
-           "\\|TRP\\|TYR\\)")))
-	    (progn
-	      (beginning-of-line)
-	      (setq pdb-end-user-region
-                (- pdb-end-user-region
-                   (+ 1 (- (line-end-position) (line-beginning-position)))))
-	      (kill-line))
-      (when (and (< (point) e)
-                 (not (string=
+  (let ((end (copy-marker pdb-end-user-region)))
+    (unwind-protect
+        (progn
+          (while (re-search-forward "^." end t)
+            (if (not
+                 (looking-at
+                  (concat
+                   "TOM  .....  \\(CA\\|C \\|O \\|N \\|CB\\)  "
+                   "\\(ALA\\|CYS\\|ASP\\|GLU\\|PHE\\|GLY\\|HIS\\|ILE\\|LYS"
+                   "\\|LEU\\|MET\\|ASN\\|PRO\\|GLN\\|ARG\\|SER\\|THR\\|VAL"
+                   "\\|TRP\\|TYR\\)")))
+                (progn
+                  (beginning-of-line)
+                  (kill-line))
+              (unless (string=
                        "GLY"
                        (buffer-substring (+ (line-beginning-position) 17)
-                                         (+ (line-beginning-position) 20)))))
-        (goto-char (+ (line-beginning-position) 20))
-	    (delete-char -3)
-	    (insert "ALA"))))
+                                         (+ (line-beginning-position) 20)))
+                (goto-char (+ (line-beginning-position) 20))
+                (delete-char -3)
+                (insert "ALA"))))
+          (setq pdb-end-user-region (marker-position end)))
+      (set-marker end nil)))
   (pdb-sub-markregion))
 
 (defun pdb-tidy-xyz ()
