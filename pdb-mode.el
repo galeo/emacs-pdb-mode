@@ -877,15 +877,30 @@ ATOM     13  C5  U   A   1       0.329   0.571   3.657  1.00 20.00\n")))
 	           (pdb-sub-change2 (format "%4d" str) 22 4))))))
   (pdb-sub-markregion))
 
+(defun pdb--parse-number-list (string min-count max-count)
+  "Parse whitespace-separated numbers in STRING.
+Require MIN-COUNT to MAX-COUNT numeric tokens."
+  (let* ((tokens (split-string (string-trim string) "[ \t]+" t))
+         (number-regexp
+          "^[-+]?\\(?:[0-9]+\\(?:\\.[0-9]*\\)?\\|\\.[0-9]+\\)$"))
+    (unless (and (>= (length tokens) min-count)
+                 (<= (length tokens) max-count))
+      (user-error "ERROR[PDB]: Expected %d to %d numbers"
+                  min-count max-count))
+    (dolist (token tokens)
+      (unless (string-match-p number-regexp token)
+        (user-error "ERROR[PDB]: Invalid number %s" token)))
+    (mapcar #'string-to-number tokens)))
+
 (defun pdb-increment-fractional (b e pdb-test-string)
   "Translate selected atoms by given fractional vector."
   (interactive "r \nsGive fractional vector (3 numbers, space delimited): ")
   (pdb-sub-defineregion b e)
   (pdb-change-orth2frac pdb-start-user-region pdb-end-user-region)
-  (let* ((vec  (split-string pdb-test-string))
-	     (xadd (string-to-number (elt vec 0)))
-	     (yadd (string-to-number (elt vec 1)))
-	     (zadd (string-to-number (elt vec 2))))
+  (let* ((vec (pdb--parse-number-list pdb-test-string 3 3))
+	     (xadd (nth 0 vec))
+	     (yadd (nth 1 vec))
+	     (zadd (nth 2 vec)))
     (pdb-increment-xyz pdb-start-user-region pdb-end-user-region
                        (format "%f %f %f" xadd yadd zadd)))
   (pdb-change-frac2orth pdb-start-user-region pdb-end-user-region)
@@ -898,11 +913,17 @@ If one number is given, x,y and z are scaled by this number.
 If 3 numbers given, they apply to x,y and z independently."
   (interactive "r \nsScale factor (1 number or 3 numbers): ")
   (pdb-sub-defineregion b e)
-  (let* ((sf (concat sf " " sf " " sf))
-	     (vec  (split-string sf))
-	     (xadd (string-to-number (elt vec 0)))
-	     (yadd (string-to-number (elt vec 1)))
-	     (zadd (string-to-number (elt vec 2))))
+  (let* ((raw-factors (pdb--parse-number-list sf 1 3))
+         (factors (cond ((= (length raw-factors) 1)
+                         (list (car raw-factors)
+                               (car raw-factors)
+                               (car raw-factors)))
+                        ((= (length raw-factors) 3) raw-factors)
+                        (t (user-error
+                            "ERROR[PDB]: Expected 1 or 3 numbers"))))
+	     (xadd (nth 0 factors))
+	     (yadd (nth 1 factors))
+	     (zadd (nth 2 factors)))
     (while
         (and
          (progn
@@ -936,10 +957,10 @@ If 3 numbers given, they apply to x,y and z independently."
 (defun pdb-increment-xyz (b e pdb-test-string)
   "Translate selected atoms by given vector."
   (interactive "r \nsGive vector (3 numbers, space delimited): ")
-  (let* ((li (split-string pdb-test-string))
-	     (xadd (string-to-number (elt li 0)))
-	     (yadd (string-to-number (elt li 1)))
-	     (zadd (string-to-number (elt li 2))))
+  (let* ((li (pdb--parse-number-list pdb-test-string 3 3))
+	     (xadd (nth 0 li))
+	     (yadd (nth 1 li))
+	     (zadd (nth 2 li)))
     (pdb-sub-defineregion b e)
     (while
         (and
@@ -1035,16 +1056,7 @@ If 3 numbers given, they apply to x,y and z independently."
 (defun pdb-increment-matrix (b e rm)
   "Rotate selected atoms by given 3x3 matrix."
   (interactive "r \nsGive matrix (9 numbers, space delimited): ")
-  (let* ((rm (split-string rm))
-	     (rm (list (string-to-number (elt rm 0))
-                   (string-to-number (elt rm 1))
-                   (string-to-number (elt rm 2))
-                   (string-to-number (elt rm 3))
-                   (string-to-number (elt rm 4))
-                   (string-to-number (elt rm 5))
-                   (string-to-number (elt rm 6))
-                   (string-to-number (elt rm 7))
-                   (string-to-number (elt rm 8)))))
+  (let* ((rm (pdb--parse-number-list rm 9 9)))
     (pdb-sub-defineregion b e)
     (while (< (point) pdb-end-user-region)
       (re-search-forward "^\\(ATOM\\|HETATM\\)" pdb-end-user-region  1 nil)
@@ -1078,11 +1090,11 @@ If 3 numbers given, they apply to x,y and z independently."
   "Rotate selected atoms by given euler triplet."
   (interactive "r \nsGive eulers (3 numbers, space delimited): ")
   (pdb-sub-defineregion b e)
-  (let* ((pdb-test-vector (split-string pdb-test-string))
+  (let* ((pdb-test-vector (pdb--parse-number-list pdb-test-string 3 3))
 	     (rad (/ 3.141593 180))
-	     (al (* rad (string-to-number (elt pdb-test-vector 0))))
-	     (be (* rad (string-to-number (elt pdb-test-vector 1))))
-	     (ga (* rad (string-to-number (elt pdb-test-vector 2))))
+	     (al (* rad (nth 0 pdb-test-vector)))
+	     (be (* rad (nth 1 pdb-test-vector)))
+	     (ga (* rad (nth 2 pdb-test-vector)))
 	     (rm (list
 	          (- (* (cos al) (cos be) (cos ga)) (* (sin al) (sin ga)))
 	          (- (* -1 (cos al) (cos be) (sin ga)) (* (sin al) (cos ga)))
@@ -1121,11 +1133,7 @@ If 3 numbers given, they apply to x,y and z independently."
 (defun pdb-increment-centroid (b e pdb-test-string)
   "Translate selected atoms by given vector."
   (interactive "r \nsGive vector (3 numbers, space delimited): ")
-  (let* ((inc (split-string pdb-test-string))
-	     (inc (list
-               (string-to-number (elt inc 0))
-               (string-to-number (elt inc 1))
-               (string-to-number (elt inc 2))))
+  (let* ((inc (pdb--parse-number-list pdb-test-string 3 3))
 	     (vec (make-list 3 0))
 	     (cnt 0)
 	     (xyz (make-list 3 0))
