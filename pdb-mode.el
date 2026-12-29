@@ -1206,18 +1206,18 @@ If 3 numbers given, they apply to x,y and z independently."
            "\\|TRP\\|TYR\\)")))
 
 ;; MISCELLANEOUS
-(defun pdb--max-atom-serial ()
-  "Return the highest ATOM/HETATM serial in this buffer, or 0."
+(defun pdb--previous-atom-serial (pos)
+  "Return serial of the last ATOM/HETATM before POS, or 0."
   (save-excursion
     (goto-char (point-min))
-    (let ((max-serial 0))
-      (while (re-search-forward "^\\(ATOM  \\|HETATM\\)" nil t)
-        (let ((serial (string-to-number
-                       (buffer-substring
-                        (+ (line-beginning-position) 6)
-                        (+ (line-beginning-position) 11)))))
-          (setq max-serial (max max-serial serial))))
-      max-serial)))
+    (let ((previous 0))
+      (while (re-search-forward "^\\(ATOM  \\|HETATM\\)" pos t)
+        (setq previous
+              (string-to-number
+               (buffer-substring
+                (+ (line-beginning-position) 6)
+                (+ (line-beginning-position) 11)))))
+      previous)))
 
 (defun pdb-new-residue (pdb-test-number pdb-test-string)
   "Insert residue."
@@ -1229,9 +1229,10 @@ If 3 numbers given, they apply to x,y and z independently."
                  (assoc-string resname pdb-record-lookup))
       (user-error "ERROR[PDB]: Unknown residue type %s" pdb-test-string))
     (setq pdb-test-string resname))
-  (let ((start-serial (1+ (pdb--max-atom-serial))))
-    (goto-char (line-beginning-position))
-    (setq pdb-start-user-region (point))
+  (let* ((insert-start (line-beginning-position))
+         (start-serial (1+ (pdb--previous-atom-serial insert-start))))
+    (goto-char insert-start)
+    (setq pdb-start-user-region insert-start)
   (let
       ((str
 	     "ATOM      1  N   GLY A   1      -0.527   1.359   0.000  1.00 20.00           N
@@ -1240,12 +1241,15 @@ ATOM      3  C   GLY A   1       1.525   0.000   0.000  1.00 20.00           C
 ATOM      4  O   GLY A   1       2.155   1.057   0.000  1.00 20.00           O\n"))
     (let ((str (concat str (cdr (assoc-string pdb-test-string pdb-record-lookup)))))
       (insert str)))
-  (setq pdb-end-user-region (point))
-  (pdb-renumber-atoms pdb-start-user-region
-                      pdb-end-user-region start-serial)
-  (pdb-sub-markregion)
-  (pdb-change-type pdb-start-user-region pdb-end-user-region pdb-test-string)
-  (pdb-change-residue pdb-start-user-region pdb-end-user-region pdb-test-number)
+  (let ((insert-end (copy-marker (point))))
+    (pdb-renumber-atoms insert-start (point-max) start-serial)
+    (let ((end (marker-position insert-end)))
+      (setq pdb-start-user-region insert-start
+            pdb-end-user-region end)
+      (pdb-sub-markregion)
+      (pdb-change-type insert-start end pdb-test-string)
+      (pdb-change-residue insert-start end pdb-test-number))
+    (set-marker insert-end nil))
   (setq pdb-test-number (+ pdb-test-number 1))))
 
 (defun pdb-new-base (pdb-test-number pdb-test-string)
@@ -1258,9 +1262,10 @@ ATOM      4  O   GLY A   1       2.155   1.057   0.000  1.00 20.00           O\n
                  (assoc-string resname pdb-record-lookup))
       (user-error "ERROR[PDB]: Unknown base type %s" pdb-test-string))
     (setq pdb-test-string resname))
-  (let ((start-serial (1+ (pdb--max-atom-serial))))
-    (goto-char (line-beginning-position))
-    (setq pdb-start-user-region (point))
+  (let* ((insert-start (line-beginning-position))
+         (start-serial (1+ (pdb--previous-atom-serial insert-start))))
+    (goto-char insert-start)
+    (setq pdb-start-user-region insert-start)
   (let ((str
 	      "ATOM      1  P   A   A   1       0.224  -4.365   2.383  1.00 20.00
 ATOM      2  O1P A   A   1       1.336  -3.982   3.290  1.00 20.00
@@ -1275,12 +1280,15 @@ ATOM     10  C3* A   A   1       0.445  -1.932  -1.287  1.00 20.00
 ATOM     11  O3* A   A   1       0.272  -1.450  -2.624  1.00 20.00\n"))
     (let ((str (concat str (cdr (assoc-string pdb-test-string pdb-record-lookup)))))
       (insert str)))
-  (setq pdb-end-user-region (point))
-  (pdb-renumber-atoms pdb-start-user-region
-                      pdb-end-user-region start-serial)
-  (pdb-sub-markregion)
-  (pdb-change-type pdb-start-user-region pdb-end-user-region pdb-test-string)
-  (pdb-change-residue pdb-start-user-region pdb-end-user-region pdb-test-number)
+  (let ((insert-end (copy-marker (point))))
+    (pdb-renumber-atoms insert-start (point-max) start-serial)
+    (let ((end (marker-position insert-end)))
+      (setq pdb-start-user-region insert-start
+            pdb-end-user-region end)
+      (pdb-sub-markregion)
+      (pdb-change-type insert-start end pdb-test-string)
+      (pdb-change-residue insert-start end pdb-test-number))
+    (set-marker insert-end nil))
   (setq pdb-test-number (+ pdb-test-number 1))))
 
 (defun pdb-new-sequence (pdb-test-number pdb-test-string)
