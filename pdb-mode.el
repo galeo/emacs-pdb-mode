@@ -1394,7 +1394,7 @@ ignoring anything but standard 20 amino acids."
   (let ((i 0))
     (while (< i (length pdb-test-string))
       (let ((str (substring pdb-test-string i (1+ i))))
-	    (if (string-match str "ACDEFGHIKLMNPQRSTVWY")
+	    (if (string-match "[ACDEFGHIKLMNPQRSTVWY]" str)
 	        (progn (pdb-new-residue (+ pdb-test-number i) str)))
 	    (setq i (1+ i))))))
 
@@ -1408,7 +1408,7 @@ ignoring anything but standard 4 bases"
   (let ((i 0))
     (while (< i (length pdb-test-string))
       (let ((str (substring pdb-test-string i (1+ i))))
-	    (if (string-match str "ACGT")
+	    (if (string-match "[ACGT]" str)
 	        (progn (pdb-new-base (+ pdb-test-number i) str)))
 	    (setq i (1+ i))))))
 
