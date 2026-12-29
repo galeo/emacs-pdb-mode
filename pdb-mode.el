@@ -737,16 +737,16 @@ Require MIN-COUNT to MAX-COUNT numeric tokens."
 (defun pdb-increment-fractional (b e pdb-test-string)
   "Translate selected atoms by given fractional vector."
   (interactive "r \nsGive fractional vector (3 numbers, space delimited): ")
-  (pdb-sub-defineregion b e)
-  (pdb-change-orth2frac pdb-start-user-region pdb-end-user-region)
   (let* ((vec (pdb--parse-number-list pdb-test-string 3 3))
 	     (xadd (nth 0 vec))
 	     (yadd (nth 1 vec))
 	     (zadd (nth 2 vec)))
+    (pdb-sub-defineregion b e)
+    (pdb-change-orth2frac pdb-start-user-region pdb-end-user-region)
     (pdb-increment-xyz pdb-start-user-region pdb-end-user-region
-                       (format "%f %f %f" xadd yadd zadd)))
-  (pdb-change-frac2orth pdb-start-user-region pdb-end-user-region)
-  (pdb-sub-markregion))
+                       (format "%f %f %f" xadd yadd zadd))
+    (pdb-change-frac2orth pdb-start-user-region pdb-end-user-region)
+    (pdb-sub-markregion)))
 
 (defun pdb-scale-xyz (b e sf)
   "Scale coordinates by given factor.
