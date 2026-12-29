@@ -2053,7 +2053,7 @@ Replaces residue with new one and r/t's onto N-CA-C."
 
 
 (defun pdb-ebi-sentinel (process _event)
-  "Process the results from the EBI connection."
+  "Process the downloaded PDB response."
   (unless (process-live-p process)
     (let ((buffer (or (process-buffer process)
                      (get-buffer-create (process-name process)))))
@@ -2083,7 +2083,7 @@ Replaces residue with new one and r/t's onto N-CA-C."
                   (pdb-mode)
                   (message
                    (concat "Coords for " (process-name process)
-                           " courtesy of PDB - http://www.ebi.ac.uk/pdb"))))
+                           " courtesy of RCSB PDB - https://www.rcsb.org/"))))
               (message "ERROR[PDB]: PDB download failed: %s"
                        (pdb--http-status-line))))
         (delete-process process)))))
