@@ -1145,14 +1145,15 @@ If 3 numbers given, they apply to x,y and z independently."
   (pdb-sub-markregion))
 
 (defun pdb-tidy-end ()
-  "Add END after the last coordinate record."
+  "Add END at the end of the file if it contains coordinates."
   (interactive)
   (goto-char (point-min))
   (delete-matching-lines "^END\\b")
-  (goto-char (point-max))
-  (when (re-search-backward
-         "^\\(ATOM\\|HETATM\\|ANISOU\\|TER\\)" nil t)
-    (forward-line)
+  (when (save-excursion
+          (goto-char (point-min))
+          (re-search-forward
+           "^\\(ATOM\\|HETATM\\|ANISOU\\|TER\\)" nil t))
+    (goto-char (point-max))
     (unless (bolp)
       (insert "\n"))
     (insert "END\n")))
