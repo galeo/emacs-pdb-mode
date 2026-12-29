@@ -598,42 +598,45 @@ ATOM     13  C5  U   A   1       0.329   0.571   3.657  1.00 20.00\n")))
                                        (+ (line-beginning-position) 26)))))
     (pdb-sub-selectlocal str)))
 
+(defun pdb--parse-zone-endpoint (token)
+  "Return (CHAIN . RESIDUE) parsed from TOKEN."
+  (let ((regexp "^\\([A-Za-z]\\)?\\([-+]?[0-9]+\\)$"))
+    (unless (string-match regexp token)
+      (user-error "ERROR[PDB]: Invalid zone endpoint %s" token))
+    (cons (if (match-beginning 1)
+              (upcase (match-string 1 token))
+            " ")
+          (string-to-number (match-string 2 token)))))
+
 (defun pdb-select-zone  (pdb-test-string)
   "Select zone"
   (interactive "sEnter zone ([Chain][Res1] [Chain][Res2]): ")
-  (let ((vec (split-string pdb-test-string))
-        (start-chain " ")
-        (_end-chain " ")
-        (start-number 0)
-        (_end-number 0)
-        (str "")
-        pdb-end-chain
-        pdb-end-number)
-    ;; Input is a 2 element array - need to grok chain and numbers from it
-    (if (string-match "^[A-Z]" (elt vec 0))
-        (setq start-chain (match-string 0 (elt vec 0))))
-    (if (string-match "^[A-Z]" (elt vec 1))
-        (setq pdb-end-chain (match-string 0 (elt vec 1))))
-    (string-match "[-0-9]*$" (elt vec 0))
-    (setq start-number (match-string 0 (elt vec 0)))
-    (string-match "[-0-9]*$" (elt vec 1))
-    (setq pdb-end-number (match-string 0 (elt vec 1)))
-    ;; Find the ends
-    (goto-char (point-min))
-    (setq str
-          (concat "^\\(ATOM  \\|HETATM\\)..............."
-                  start-chain
-                  (format "%4d" (string-to-number start-number))))
-    (re-search-forward str nil (point) nil)
-    (setq pdb-start-user-region (line-beginning-position))
-    (setq str
-          (concat "^\\(ATOM  \\|HETATM\\)..............."
-                  pdb-end-chain
-                  (format "%4d" (string-to-number pdb-end-number))))
-    (goto-char (point-max))
-    (re-search-backward str nil (point) nil))
-  (setq pdb-end-user-region (+ (line-end-position) 1))
-  (pdb-sub-markregion))
+  (let ((tokens (split-string (string-trim pdb-test-string)
+                              "[ \t]+" t)))
+    (unless (= (length tokens) 2)
+      (user-error "ERROR[PDB]: Zone needs two endpoints"))
+    (let* ((start (pdb--parse-zone-endpoint (nth 0 tokens)))
+           (end (pdb--parse-zone-endpoint (nth 1 tokens)))
+           (start-chain (car start))
+           (start-number (cdr start))
+           (end-chain (car end))
+           (end-number (cdr end))
+           (str (concat "^\\(ATOM  \\|HETATM\\)..............."
+                        start-chain
+                        (format "%4d" start-number))))
+      (goto-char (point-min))
+      (unless (re-search-forward str nil t)
+        (user-error "ERROR[PDB]: Start of zone not found"))
+      (setq pdb-start-user-region (line-beginning-position))
+      (setq str (concat "^\\(ATOM  \\|HETATM\\)..............."
+                        end-chain
+                        (format "%4d" end-number)))
+      (goto-char (point-max))
+      (unless (re-search-backward str nil t)
+        (user-error "ERROR[PDB]: End of zone not found"))
+      (setq pdb-end-user-region
+            (min (1+ (line-end-position)) (point-max)))
+      (pdb-sub-markregion))))
 
 ;; NAVIGATE
 (defun pdb-forward-residue  ( )
@@ -1550,16 +1553,15 @@ Replaces residue with new one and r/t's onto N-CA-C."
 (defun pdb-data-cell (pdb-test-string)
   "Define unit cell."
   (interactive "sPlease define unit cell (6 numbers, space delimited): ")
-  (string-match "[0-9].*[0-9]" pdb-test-string)
-  ;; Store cell as pdb-cell-local
-  (let ((str (split-string (match-string 0 pdb-test-string))))
-    (setq pdb-cell-local (list
-                          (string-to-number (elt str 0))
-                          (string-to-number (elt str 1))
-                          (string-to-number (elt str 2))
-                          (string-to-number (elt str 3))
-                          (string-to-number (elt str 4))
-                          (string-to-number (elt str 5)))))
+  (let ((tokens (split-string (string-trim pdb-test-string) "[ \t]+" t))
+        (number-regexp
+         "^[-+]?\\(?:[0-9]+\\(?:\\.[0-9]*\\)?\\|\\.[0-9]+\\)$"))
+    (unless (= (length tokens) 6)
+      (user-error "ERROR[PDB]: Exactly 6 numbers required"))
+    (dolist (token tokens)
+      (unless (string-match-p number-regexp token)
+        (user-error "ERROR[PDB]: Invalid number %s" token)))
+    (setq pdb-cell-local (mapcar #'string-to-number tokens)))
   ;; Derive fractionalisation matrices
   (pdb-sub-orth2frac)
   (pdb-sub-frac2orth)
