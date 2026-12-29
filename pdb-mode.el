@@ -1461,6 +1461,15 @@ Replaces residue with new one and r/t's onto N-CA-C."
                             (elt otrue 1)
                             (elt otrue 2)))))))))
 
+(defun pdb--valid-cell-p (cell)
+  "Return non-nil if CELL has positive lengths and valid angles."
+  (and (> (nth 0 cell) 0)
+       (> (nth 1 cell) 0)
+       (> (nth 2 cell) 0)
+       (> (nth 3 cell) 0) (< (nth 3 cell) 180)
+       (> (nth 4 cell) 0) (< (nth 4 cell) 180)
+       (> (nth 5 cell) 0) (< (nth 5 cell) 180)))
+
 (defun pdb-data-cell (pdb-test-string)
   "Define unit cell."
   (interactive "sPlease define unit cell (6 numbers, space delimited): ")
@@ -1473,12 +1482,7 @@ Replaces residue with new one and r/t's onto N-CA-C."
       (unless (string-match-p number-regexp token)
         (user-error "ERROR[PDB]: Invalid number %s" token)))
     (let ((cell (mapcar #'string-to-number tokens)))
-      (unless (and (> (nth 0 cell) 0)
-                   (> (nth 1 cell) 0)
-                   (> (nth 2 cell) 0)
-                   (> (nth 3 cell) 0) (< (nth 3 cell) 180)
-                   (> (nth 4 cell) 0) (< (nth 4 cell) 180)
-                   (> (nth 5 cell) 0) (< (nth 5 cell) 180))
+      (unless (pdb--valid-cell-p cell)
         (user-error "ERROR[PDB]: Invalid unit cell dimensions or angles"))
       (setq pdb-cell-local cell)))
   ;; Derive fractionalisation matrices
@@ -1974,17 +1978,22 @@ C-M-p and C-M-n jump to the previous/next chain."
         (when (string-match "[0-9].*[0-9]" numeric)
           (setq tokens (split-string (match-string 0 numeric)))
           (when (>= (length tokens) 6)
-            (setq pdb-cell-local
-                  (list
-                   (string-to-number (nth 0 tokens))
-                   (string-to-number (nth 1 tokens))
-                   (string-to-number (nth 2 tokens))
-                   (string-to-number (nth 3 tokens))
-                   (string-to-number (nth 4 tokens))
-                   (string-to-number (nth 5 tokens))))
-            (when (eq (elt pdb-orth2frac-local 0) 0)
-              (pdb-sub-orth2frac)
-              (pdb-sub-frac2orth))))
+            (let ((cell
+                   (list
+                    (string-to-number (nth 0 tokens))
+                    (string-to-number (nth 1 tokens))
+                    (string-to-number (nth 2 tokens))
+                    (string-to-number (nth 3 tokens))
+                    (string-to-number (nth 4 tokens))
+                    (string-to-number (nth 5 tokens)))))
+              (if (pdb--valid-cell-p cell)
+                  (progn
+                    (setq pdb-cell-local cell)
+                    (when (eq (elt pdb-orth2frac-local 0) 0)
+                      (pdb-sub-orth2frac)
+                      (pdb-sub-frac2orth)))
+                (message
+                 "PDB mode: Ignoring invalid CRYST1 unit cell")))))
         (when (> eol (+ bol 55))
           (setq pdb-spacegroup-local
                 (string-trim
