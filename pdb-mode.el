@@ -113,85 +113,7 @@
     ("New ..."
      ["amino acid(s)"            pdb-new-sequence t]
      ["DNA base(s)"           pdb-new-dnaseq t]
-     ["PDB entry"           pdb-new-pdb t]
-     ("HICUP compound"
-      ["User defined..." pdb-new-hicup t]
-      ["Selenomethionine" (pdb-new-hicup "mse") t]
-      ("Nucleotide"
-       ["ATP" (pdb-new-hicup "atp") t]
-       ["ADP" (pdb-new-hicup "adp") t]
-       ["AMP" (pdb-new-hicup "amp") t]
-       ["CTP" (pdb-new-hicup "ctp") t]
-       ["CDP" (pdb-new-hicup "cdp") t]
-       ["CMP" (pdb-new-hicup "cmp") t]
-       ["GTP" (pdb-new-hicup "gtp") t]
-       ["GDP" (pdb-new-hicup "gdp") t]
-       ["GMP" (pdb-new-hicup "gmp") t]
-       ["NAD" (pdb-new-hicup "nad") t]
-       ["NADP+" (pdb-new-hicup "nap") t]
-       ["NADPH" (pdb-new-hicup "ndp") t]
-       ["S-adenosylmethionine" (pdb-new-hicup "sam") t]
-       ["FAD" (pdb-new-hicup "fad") t])
-      ("Sugar"
-       ["Glucose" (pdb-new-hicup "glc") t]
-       ["Linear glucose" (pdb-new-hicup "glo") t]
-       ["n-Glycosyl chain" (pdb-new-hicup "asf") t]
-       ["NAG (N-acetyl glucosamine)" (pdb-new-hicup "nag") t]
-       ["Fructose" (pdb-new-hicup "fru") t]
-       ["Sucrose" (pdb-new-hicup "suc") t]
-       ["Fucose" (pdb-new-hicup "fuc") t]
-       ["Inositol hexaphosphate" (pdb-new-hicup "ihp") t])
-      ("Small"
-       ["Sodium" (pdb-new-hicup "na") t]
-       ["Calcium" (pdb-new-hicup "ca") t]
-       ["Magnesium" (pdb-new-hicup "mg") t]
-       ["Zinc" (pdb-new-hicup "zn") t]
-       ["Iron" (pdb-new-hicup "fe") t]
-       ["Mercury" (pdb-new-hicup "hg") t]
-       ["Chloride" (pdb-new-hicup "cl") t]
-       ["Oxygen molecule" (pdb-new-hicup "o2") t]
-       ["Ammonium (NH4+)" (pdb-new-hicup "nh4") t]
-       ["Carbon dioxide" (pdb-new-hicup "co2") t]
-       ["Acetate" (pdb-new-hicup "acy") t]
-       ["Acetone" (pdb-new-hicup "acn") t]
-       ["Sulfate (SO4)" (pdb-new-hicup "so4") t]
-       ["Sulfite (SO3)" (pdb-new-hicup "so3") t]
-       ["Azide" (pdb-new-hicup "azi") t]
-       ["Phosphate" (pdb-new-hicup "po4") t]
-       ["Nitrate" (pdb-new-hicup "no3") t]
-       ["DMSO (dimethyl sulfoxide)" (pdb-new-hicup "dms") t]
-       ["Urea" (pdb-new-hicup "ure") t])
-      ("Organic"
-       ["Citrate" (pdb-new-hicup "cit") t]
-       ["Ascorbate" (pdb-new-hicup "asc") t]
-       ["Salicylic acid" (pdb-new-hicup "sal") t]
-       ["Tartaric acid" (pdb-new-hicup "tar") t]
-       ["Benzoic acid" (pdb-new-hicup "box") t]
-       ["Succinic acid" (pdb-new-hicup "sin") t]
-       ["6-Amino hexanoic acid" (pdb-new-hicup "aha") t]
-       ["2-Phenylethylamine" (pdb-new-hicup "pea") t]
-       ["Beta-mercaptoethanol" (pdb-new-hicup "bme") t]
-       ["DTT (1,4-dithiothreitol)" (pdb-new-hicup "dtt") t]
-       ["Ethanol" (pdb-new-hicup "eoh") t]
-       ["2-Propanol" (pdb-new-hicup "ipa") t]
-       ["Ethanediol" (pdb-new-hicup "edo") t]
-       ["MPD (2-methyl-2,4-pentanediol)" (pdb-new-hicup "mpd") t]
-       ["Glycerol" (pdb-new-hicup "gol") t]
-       ["Retinol" (pdb-new-hicup "rtl") t]
-       ["Methylparaben" (pdb-new-hicup "mpb") t]
-       ["Tylenol" (pdb-new-hicup "tyl") t]
-       ["Camphor" (pdb-new-hicup "cam") t]
-       ["Tris (tromethamine)" (pdb-new-hicup "trs") t])
-      ("Miscellaneous"
-       ["Aminopyridine" (pdb-new-hicup "4ap") t]
-       ["Isoquinoline" (pdb-new-hicup "isq") t]
-       ["AlF3" (pdb-new-hicup "af3") t]
-       ["AlF4-" (pdb-new-hicup "alf") t]
-       ["SC-58272 synthetic peptidic inhibitor" (pdb-new-hicup "mim") t]
-       ["N1-carboxypiperazine" (pdb-new-hicup "bzp") t]
-       ["4-(Acetylamino)-3-amino benzoic acid" (pdb-new-hicup "st3") t]
-       ["Porphyrin Fe(III)" (pdb-new-hicup "por") t])
-      ))
+     ["PDB entry"           pdb-new-pdb t])
     ("Miscellaneous"
      ["  Open in PYMOL"     pdb-view  t]
      ["  Toggle Fontification"
@@ -464,12 +386,6 @@ ATOM     13  C5  U   A   1       0.329   0.571   3.657  1.00 20.00\n")))
 	("\\(^\\([B-G]\\|[I-Z]\\|AU\\|HE[AL]\\).*$\\)" 1 'pdb-comment-face t)))
 
 
-(defun pdb-really-kill-buffer (buffer)
-  "Function to kill buffer without confirmation even if altered."
-  (switch-to-buffer buffer)
-  (set-buffer-modified-p nil)
-  (kill-buffer buffer))
-
 (defun pdb--http-status-line ()
   "Return the HTTP status line at the start of the current buffer."
   (save-excursion
@@ -480,80 +396,6 @@ ATOM     13  C5  U   A   1       0.329   0.571   3.657  1.00 20.00\n")))
   "Return non-nil if the current buffer starts with an HTTP 2xx status."
   (string-match-p "^HTTP/[0-9.]+ 2[0-9][0-9]"
                   (pdb--http-status-line)))
-
-(defun pdb-hicup-sentinel (process _event)
-  "Process the results from the HICUP network connection."
-  (unless (process-live-p process)
-    (let* ((buffer (or (process-buffer process)
-                       (get-buffer-create (process-name process))))
-           (oldbuf (substring (process-name process) 6)))
-      (unwind-protect
-          (progn
-            (pop-to-buffer buffer)
-            (if (pdb--http-response-ok-p)
-                (progn
-                  (let ((inhibit-read-only t))
-                    (goto-char (point-min))
-                    (save-excursion
-                      (delete-matching-lines
-                       (concat
-                        "\\(PDB Full entry for \\|^HTTP/1\\|^Date:\\|^Server:"
-                        "\\|^ETag:\\|^Accept-Ranges:\\|^Last-Modified:"
-                        "\\|^Connection:\\|^Content-Type:"
-                        "\\|^Content-Length:\\|^$\\|\r\\|^END\\)")))
-                    (save-excursion
-                      (delete-blank-lines)))
-                  (pop-to-buffer oldbuf)
-                  (insert-buffer-substring buffer))
-              (message "ERROR[PDB]: HICUP request failed: %s"
-                       (pdb--http-status-line))))
-        (delete-process process)
-        (when (buffer-live-p buffer)
-          (pdb-really-kill-buffer buffer))
-        (pop-to-buffer oldbuf)))))
-
-(defun pdb-prodrg-sentinel (process _event)
-  "Process the results from the PRODRG network connection."
-  (unless (process-live-p process)
-    (let ((buffer (or (process-buffer process)
-                     (get-buffer-create (process-name process)))))
-      (unwind-protect
-          (progn
-            (pop-to-buffer buffer)
-            (if (pdb--http-response-ok-p)
-                (progn
-                  (let ((inhibit-read-only t))
-                    (goto-char (point-min))
-                    (save-excursion
-                      (while (re-search-forward "\\([^@]\\)<[^>]*>" nil t)
-                        (replace-match (concat (match-string 1) "\n") nil nil)))
-                    (save-excursion
-                      (while (re-search-forward "^<[^>]*>" nil t)
-                        (replace-match "\n" nil nil)))
-                    (save-excursion
-                      (while (re-search-forward "<[^>]*>" nil t)
-                        (replace-match "\n" nil nil)))
-                    (save-excursion
-                      (while (re-search-forward "&gt" nil t)
-                        (replace-match ">" nil nil)))
-                    (save-excursion
-                      (while (re-search-forward "&lt" nil t)
-                        (replace-match "<" nil nil)))
-                    (save-excursion
-                      (delete-matching-lines
-                       (concat
-                        "\\(PDB Full entry for \\|^HTTP/1\\|^Date:\\|^Server:"
-                        "\\|^ETag:\\|^Accept-Ranges:\\|^Last-Modified:"
-                        "\\|^Connection:\\|^Content-Type:"
-                        "\\|^Content-Length:\\|^$\\|\r\\)")))
-                  (message
-                   (concat "PDB mode: Coords/geometry courtesy of PRODRG - "
-                           "http://davapc1.bioch.dundee.ac.uk/cgi-bin/"
-                           "prodrg/prodrg.cgi"))))
-              (message "ERROR[PDB]: PRODRG request failed: %s"
-                       (pdb--http-status-line))))
-        (delete-process process)))))
-
 
 (defun pdb--activate-region ()
   (when (marker-position (mark-marker))
@@ -1916,98 +1758,30 @@ Replaces residue with new one and r/t's onto N-CA-C."
 
 ;;Web connection
 
-(defun pdb-new-prodrg (b e)
-  "Submit coordinates to PRODRG server."
-  (interactive "r")
-  (pdb-sub-defineregion b e)
-  (pdb-sub-markregion)
-  (let ((view-read-only nil)
-	    (word (buffer-substring b e)))
-    (pop-to-buffer "*PRODRG*")
-    (setq buffer-read-only nil)
-    (erase-buffer)
-    (if (< (length word) 150)
-	    (error (concat "ERROR[PDB]: Fewer than 150 characters. "
-                       "Try again with a bigger region.")))
-    (if (not (string-match "\\(^ATOM\\|^HETATM\\)" word))
-	    (error (concat "ERROR[PDB]: No ATOM or HETATM records. "
-                       "Try again with some atoms.")))
-    (pdb-sub-posturl word)))
-
-(defun pdb-new-pdb (c)
-  "New buffer with PDB file."
-  (interactive "sPDB ID: ")
+(defun pdb-new-pdb (id)
+  "Download a PDB entry from RCSB into a new buffer."
+  (interactive "sPDB ID (4 characters): ")
   (goto-char (line-beginning-position))
-  (let* ((view-read-only nil)
-         (buf (get-buffer-create (upcase c))))
-    (when (buffer-modified-p buf)
-      (user-error "ERROR[PDB]: Buffer %s is modified; save or kill it first"
-                  (upcase c)))
-    (with-current-buffer buf
-      (erase-buffer))
-    (message (concat "Obtaining coordinates for " c " from PDB ..."))
-    (pdb-sub-geturl buf "files.rcsb.org" 443
-                    (concat "download/" (upcase c) ".pdb"))
-    (with-current-buffer buf
-      (setq buffer-file-name (concat c ".pdb")))))
+  (let* ((id (string-trim id))
+         (code (downcase id)))
+    (unless (and (= (length code) 4)
+                 (string-match-p "^[a-z0-9]+$" code))
+      (user-error
+       "ERROR[PDB]: PDB ID must be 4 alphanumeric characters"))
+    (let* ((view-read-only nil)
+           (buf (get-buffer-create (upcase code))))
+      (when (buffer-modified-p buf)
+        (user-error
+         "ERROR[PDB]: Buffer %s is modified; save or kill it first"
+         (upcase code)))
+      (with-current-buffer buf
+        (erase-buffer))
+      (message (concat "Obtaining coordinates for " code " from PDB ..."))
+      (pdb-sub-geturl buf "files.rcsb.org" 443
+                      (concat "download/" code ".pdb"))
+      (with-current-buffer buf
+        (setq buffer-file-name (concat code ".pdb"))))))
 
-(defun pdb-new-hicup (c)
-  "Insert compound from HICUP."
-  (interactive "sPDB residue name: ")
-  (goto-char (line-beginning-position))
-  (cond
-   ((string= c "o2")
-    (pdb-sub-geturl
-     (get-buffer-create (concat "HICUP-" (buffer-name (current-buffer))))
-     "xray.bmc.uu.se" 80
-     (concat "hicup/" (upcase c) "_/" (downcase c) "_clean_pdb.txt")))
-   ((= (length c) 3)
-    (pdb-sub-geturl
-     (get-buffer-create (concat "HICUP-" (buffer-name (current-buffer))))
-     "xray.bmc.uu.se" 80
-     (concat "hicup/" (upcase c) "/" (downcase c) "_clean_pdb.txt")))
-   ((< (length c) 3)
-    (pdb-sub-geturl
-     (get-buffer-create (concat "HICUP-" (buffer-name (current-buffer))))
-     "xray.bmc.uu.se" 80
-     (concat "hicup/_" (upcase c) "/" (downcase c) "_clean_pdb.txt")))
-   ((> (length c) 3)
-    (error "ERROR[PDB]: Residue name too long (3 chars max.)")))
-  (message (concat "Coords for " (upcase c)
-                   " courtesy of HICUP - http://xray.bmc.uu.se/hicup/")))
-
-(defun pdb-sub-posturl (data)
-  "Attempt to download a POST request into a buffer."
-  (let ((message-string (concat "coords=" data "&"))
-        (host "davapc1.bioch.dundee.ac.uk")
-        (port 80)
-        tcp-connection
-        big-string
-        sent)
-    (unwind-protect
-        (progn
-          (or
-           (setq tcp-connection
-                 (open-network-stream
-                  "*PRODRG*"
-                  (get-buffer-create "*PRODRG*")
-                  host port))
-           (error "ERROR[PDB]: Could not open connection to %s:%d"
-                  host port))
-          (setq big-string
-                (concat
-                 "POST /cgi-bin/prodrg/prodrg.cgi HTTP/1.0\r\n"
-                 "Host: davapc1.bioch.dundee.ac.uk\r\n"
-                 "Content-type: application/x-www-form-urlencoded\r\n"
-                 "Content-length: "
-                 (number-to-string (length message-string))
-                 "\r\n\r\n" message-string "\r\n"))
-          (process-send-string tcp-connection big-string)
-          (set-process-sentinel tcp-connection #'pdb-prodrg-sentinel)
-          (setq sent t))
-      (unless sent
-        (when (and tcp-connection (process-live-p tcp-connection))
-          (delete-process tcp-connection))))))
 
 (defun pdb-sub-geturl (buf host port file)
   "Attempt to download a URL into a buffer."
@@ -2026,15 +1800,7 @@ Replaces residue with new one and r/t's onto N-CA-C."
            tcp-connection
            (concat "GET /" file " HTTP/1.0\r\nHost:" host "\r\n\r\n"))
           (message (concat "Connecting to " host))
-          (cond ((string-match "HICUP" (buffer-name buf))
-                 (set-process-sentinel
-                  tcp-connection #'pdb-hicup-sentinel))
-                ((string-match "PRODRG" (buffer-name buf))
-                 (set-process-sentinel
-                  tcp-connection #'pdb-prodrg-sentinel))
-                (t
-                 (set-process-sentinel
-                  tcp-connection #'pdb-ebi-sentinel)))
+          (set-process-sentinel tcp-connection #'pdb-ebi-sentinel)
           (message
            (concat "Downloading " (buffer-name buf)
                    " from " host " . Be patient ..."))
