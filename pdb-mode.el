@@ -1117,7 +1117,8 @@ If 3 numbers given, they apply to x,y and z independently."
   (while (< (point) pdb-end-user-region)
     (re-search-forward "^." pdb-end-user-region pdb-end-user-region nil)
     (if (and (< (point) pdb-end-user-region)
-             (not (looking-at "TOM  .....  CA")))
+             (not (or (looking-at "TOM  .....  CA")
+                      (looking-at "ETATM.....  CA"))))
 	    (progn
 	      (beginning-of-line)
 	      (setq pdb-end-user-region
