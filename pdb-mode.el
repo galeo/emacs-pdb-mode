@@ -1938,41 +1938,39 @@ C-M-p and C-M-n jump to the previous/next chain."
   (setq-local font-lock-defaults
               '(pdb-font-lock-keywords nil nil ((?_ . "w")))))
 
-(add-hook 'pdb-mode-hook
-          #'(lambda()
-              ;; If CRYST1 is present, set pdb-cell-local to 6 numbers.
-              ;; Spacegroup will be picked up too if present.
-              (save-excursion
-                (goto-char (point-min))
-                (when (re-search-forward "^CRYST1" nil t)
-                  (let* ((bol (line-beginning-position))
-                         (eol (line-end-position))
-                         (numeric (buffer-substring
-                                   (+ bol 6)
-                                   (min (+ bol 54) eol)))
-                         (tokens nil))
-                    (when (string-match "[0-9].*[0-9]" numeric)
-                      (setq tokens (split-string (match-string 0 numeric)))
-                      (when (>= (length tokens) 6)
-                        (setq pdb-cell-local
-                              (list
-                               (string-to-number (nth 0 tokens))
-                               (string-to-number (nth 1 tokens))
-                               (string-to-number (nth 2 tokens))
-                               (string-to-number (nth 3 tokens))
-                               (string-to-number (nth 4 tokens))
-                               (string-to-number (nth 5 tokens))))))
-                    (when (> eol (+ bol 55))
-                      (setq pdb-spacegroup-local
-                            (string-trim
-                             (buffer-substring
-                              (+ bol 55)
-                              (min (+ bol 66) eol)))))
-                    (when (and tokens
-                               (>= (length tokens) 6)
-                               (eq (elt pdb-orth2frac-local 0) 0))
-                      (pdb-sub-orth2frac)
-                      (pdb-sub-frac2orth)))))))
+(defun pdb--init-cryst1 ()
+  "Initialize unit cell data from the CRYST1 record."
+  (save-excursion
+    (goto-char (point-min))
+    (when (re-search-forward "^CRYST1" nil t)
+      (let* ((bol (line-beginning-position))
+             (eol (line-end-position))
+             (numeric (buffer-substring
+                       (+ bol 6)
+                       (min (+ bol 54) eol)))
+             (tokens nil))
+        (when (string-match "[0-9].*[0-9]" numeric)
+          (setq tokens (split-string (match-string 0 numeric)))
+          (when (>= (length tokens) 6)
+            (setq pdb-cell-local
+                  (list
+                   (string-to-number (nth 0 tokens))
+                   (string-to-number (nth 1 tokens))
+                   (string-to-number (nth 2 tokens))
+                   (string-to-number (nth 3 tokens))
+                   (string-to-number (nth 4 tokens))
+                   (string-to-number (nth 5 tokens))))
+            (when (eq (elt pdb-orth2frac-local 0) 0)
+              (pdb-sub-orth2frac)
+              (pdb-sub-frac2orth))))
+        (when (> eol (+ bol 55))
+          (setq pdb-spacegroup-local
+                (string-trim
+                 (buffer-substring
+                  (+ bol 55)
+                  (min (+ bol 66) eol)))))))))
+
+(add-hook 'pdb-mode-hook #'pdb--init-cryst1)
 
 (provide 'pdb-mode)
 (provide 'pdb)
