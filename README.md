@@ -23,6 +23,23 @@ My installation config:
       (setq pdb-rasmol-name "/usr/bin/pymol")
       (add-to-list 'auto-mode-alist '("\\.pdb\\'" . pdb-mode))
 
+## Optional pdb-tools integration
+
+Install the external `pdb-tools' command-line suite separately:
+
+    pip install pdb-tools
+
+Then set `pdb-tools-directory' if the executables are not found
+automatically:
+
+    (setq pdb-tools-directory "/path/to/bin")
+
+Inside a PDB buffer, `C-c C-p' or `M-x pdb-tools' opens a transient menu.
+Editing commands apply to the active region, or to the whole buffer when no
+region is active. Report commands display their output in a separate
+`*pdb-tools: ...*' buffer. The integration invokes external executables and
+does not redistribute pdb-tools source code.
+
 ## How to customize the colors?
 You can play around with:
 
