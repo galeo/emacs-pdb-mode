@@ -1622,7 +1622,8 @@ Replaces residue with new one and r/t's onto N-CA-C."
   (let* (str
          (rectyp (buffer-substring
                   (line-beginning-position)
-                  (+ 6 (line-beginning-position))))
+                  (min (+ 6 (line-beginning-position))
+                       (line-end-position))))
 	     (diff (- (line-end-position) (line-beginning-position)))
 	     (diff2 (- 80 diff)))
     (cond
@@ -1634,10 +1635,11 @@ Replaces residue with new one and r/t's onto N-CA-C."
 	   (setq str "TER       1      ALA A   1                                                      "))
 	  ((string= rectyp  "ANISOU")
 	   (setq str "ANISOU    1  CA  ALA A   1     2564   3236   4519    555  -1067    578          ")))
-    (when (< diff 80)
+    (when (and str (< diff 80))
       (goto-char (line-end-position))
-	  (insert (substring str (* -1 diff2)))
-	  (setq pdb-end-user-region (+ diff2 pdb-end-user-region)))))
+      (insert (substring str (* -1 diff2)))
+      (when pdb-end-user-region
+        (setq pdb-end-user-region (+ diff2 pdb-end-user-region))))))
 
 (defun pdb-sub-defineregion (b e)
   "Sort out region limits to cover complete records."
