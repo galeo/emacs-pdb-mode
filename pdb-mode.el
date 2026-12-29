@@ -713,6 +713,16 @@ ATOM     13  C5  U   A   1       0.329   0.571   3.657  1.00 20.00\n")))
 	           (pdb-sub-change2 (format "%4d" str) 22 4))))))
   (pdb-sub-markregion))
 
+(defun pdb--atom-xyz-at-bol (bol)
+  "Return (X Y Z) coordinates for the ATOM line at BOL."
+  (list
+   (string-to-number
+    (buffer-substring-no-properties (+ bol 30) (+ bol 38)))
+   (string-to-number
+    (buffer-substring-no-properties (+ bol 38) (+ bol 46)))
+   (string-to-number
+    (buffer-substring-no-properties (+ bol 46) (+ bol 54)))))
+
 (defun pdb--parse-number-list (string min-count max-count)
   "Parse whitespace-separated numbers in STRING.
 Require MIN-COUNT to MAX-COUNT numeric tokens."
@@ -768,20 +778,8 @@ If 3 numbers given, they apply to x,y and z independently."
 	     (not
           (progn
 		    (pdb-sub-pad)
-		    (let ((xyz
-                    (list
-                     (string-to-number
-                      (buffer-substring
-                       (+ (line-beginning-position) 30)
-                       (+ (line-beginning-position) 38)))
-                     (string-to-number
-                      (buffer-substring
-                       (+ (line-beginning-position) 38)
-                       (+ (line-beginning-position) 46)))
-                     (string-to-number
-                      (buffer-substring
-                       (+ (line-beginning-position) 46)
-                       (+ (line-beginning-position) 54))))))
+            (let ((xyz (pdb--atom-xyz-at-bol
+                       (line-beginning-position))))
 	          (pdb-sub-change2
                (format "%8.3f%8.3f%8.3f"
                        (* xadd (elt xyz 0))
@@ -806,20 +804,8 @@ If 3 numbers given, they apply to x,y and z independently."
 		     (not
               (progn
 		        (pdb-sub-pad)
-		        (let ((str
-                        (list
-                         (string-to-number
-                          (buffer-substring
-                           (+ (line-beginning-position) 30)
-                           (+ (line-beginning-position) 38)))
-                         (string-to-number
-                          (buffer-substring
-                           (+ (line-beginning-position) 38)
-                           (+ (line-beginning-position) 46)))
-                         (string-to-number
-                          (buffer-substring
-                           (+ (line-beginning-position) 46)
-                           (+ (line-beginning-position) 54))))))
+                (let ((str (pdb--atom-xyz-at-bol
+                           (line-beginning-position))))
 			      (pdb-sub-change2
                    (format "%8.3f%8.3f%8.3f"
                            (+ (elt str 0) xadd)
@@ -840,15 +826,7 @@ If 3 numbers given, they apply to x,y and z independently."
       ((< (point) pdb-end-user-region)
 	   (pdb-sub-pad)
 	   (let* ((frac
-                (list (string-to-number
-                       (buffer-substring (+ (line-beginning-position) 30)
-                                         (+ (line-beginning-position) 38)))
-                      (string-to-number
-                       (buffer-substring (+ (line-beginning-position) 38)
-                                         (+ (line-beginning-position) 46)))
-                      (string-to-number
-                       (buffer-substring (+ (line-beginning-position) 46)
-                                         (+ (line-beginning-position) 54)))))
+                (pdb--atom-xyz-at-bol (line-beginning-position)))
 		      (newx (+ (* (elt pdb-frac2orth-local 0) (elt frac 0))
                        (* (elt pdb-frac2orth-local 1) (elt frac 1))
                        (* (elt pdb-frac2orth-local 2) (elt frac 2))))
@@ -869,16 +847,7 @@ If 3 numbers given, they apply to x,y and z independently."
     (cond ((< (point) pdb-end-user-region)
 	       (pdb-sub-pad)
 	       (let* ((orth
-                    (list
-                     (string-to-number
-                      (buffer-substring (+ (line-beginning-position) 30)
-                                        (+ (line-beginning-position) 38)))
-                     (string-to-number
-                      (buffer-substring (+ (line-beginning-position) 38)
-                                        (+ (line-beginning-position) 46)))
-                     (string-to-number
-                      (buffer-substring (+ (line-beginning-position) 46)
-                                        (+ (line-beginning-position) 54)))))
+                    (pdb--atom-xyz-at-bol (line-beginning-position)))
 		          (newx (+ (* (elt pdb-orth2frac-local 0) (elt orth 0))
                            (* (elt pdb-orth2frac-local 1) (elt orth 1))
                            (* (elt pdb-orth2frac-local 2) (elt orth 2))))
@@ -900,16 +869,7 @@ If 3 numbers given, they apply to x,y and z independently."
         ((< (point) pdb-end-user-region)
 	     (pdb-sub-pad)
 	     (let* ((xyz
-                  (list
-                   (string-to-number
-                    (buffer-substring (+ (line-beginning-position) 30)
-                                      (+ (line-beginning-position) 38)))
-                   (string-to-number
-                    (buffer-substring (+ (line-beginning-position) 38)
-                                      (+ (line-beginning-position) 46)))
-                   (string-to-number
-                    (buffer-substring (+ (line-beginning-position) 46)
-                                      (+ (line-beginning-position) 54)))))
+                  (pdb--atom-xyz-at-bol (line-beginning-position)))
 		        (nx (+ (* (nth 0 rm) (nth 0 xyz))
                        (* (nth 1 rm ) (nth 1 xyz))
                        (* (nth 2 rm ) (nth 2 xyz))))
@@ -981,16 +941,7 @@ If 3 numbers given, they apply to x,y and z independently."
       (cond ((< (point) pdb-end-user-region)
 	         ;; get current xyz
 	         (setq xyz
-                   (list
-                    (string-to-number
-                     (buffer-substring (+ (line-beginning-position) 30)
-                                       (+ (line-beginning-position) 38)))
-                    (string-to-number
-                     (buffer-substring (+ (line-beginning-position) 38)
-                                       (+ (line-beginning-position) 46)))
-                    (string-to-number
-                     (buffer-substring (+ (line-beginning-position) 46)
-                                       (+ (line-beginning-position) 54)))))
+                   (pdb--atom-xyz-at-bol (line-beginning-position)))
 	         ;; add current xyz to running total (vec)
 	         (setq vec (vector (+ (elt xyz 0) (elt vec 0))
                                (+ (elt xyz 1) (elt vec 1))
@@ -1012,16 +963,7 @@ If 3 numbers given, they apply to x,y and z independently."
       (cond
         ((< (point) pdb-end-user-region)
 	     (pdb-sub-pad)
-	     (setq str (list
-                    (string-to-number
-                     (buffer-substring (+ (line-beginning-position) 30)
-                                       (+ (line-beginning-position) 38)))
-                    (string-to-number
-                     (buffer-substring (+ (line-beginning-position) 38)
-                                       (+ (line-beginning-position) 46)))
-                    (string-to-number
-                     (buffer-substring (+ (line-beginning-position) 46)
-                                       (+ (line-beginning-position) 54)))))
+	     (setq str (pdb--atom-xyz-at-bol (line-beginning-position)))
 	     (pdb-sub-change2
           (format "%8.3f%8.3f%8.3f"
                   (- (elt str 0) (- (elt vec 0) (elt inc 0)))
@@ -1346,15 +1288,7 @@ Replaces residue with new one and r/t's onto N-CA-C."
   (let ((start-point (line-beginning-position))
 	    (_pdb-test-string2 (cdr (assoc-string pdb-test-string pdb-amino-lookup)))
 	    (ntrue
-          (list (string-to-number
-                 (buffer-substring (+ (line-beginning-position) 30)
-                                   (+ (line-beginning-position) 38)))
-                (string-to-number
-                 (buffer-substring (+ (line-beginning-position) 38)
-                                   (+ (line-beginning-position) 46)))
-                (string-to-number
-                 (buffer-substring (+ (line-beginning-position) 46)
-                                   (+ (line-beginning-position) 54)))))
+          (pdb--atom-xyz-at-bol (line-beginning-position)))
 	    (chain (buffer-substring (+ (line-beginning-position) 21)
                                  (+ (line-beginning-position) 22)))
 	    (iresn (string-to-number
@@ -1362,40 +1296,13 @@ Replaces residue with new one and r/t's onto N-CA-C."
                                   (+ (line-beginning-position) 26)))))
     (re-search-forward "^ATOM  .....  CA")
     (let ((atrue
-            (list
-             (string-to-number
-              (buffer-substring (+ (line-beginning-position) 30)
-                                (+ (line-beginning-position) 38)))
-             (string-to-number
-              (buffer-substring (+ (line-beginning-position) 38)
-                                (+ (line-beginning-position) 46)))
-             (string-to-number
-              (buffer-substring (+ (line-beginning-position) 46)
-                                (+ (line-beginning-position) 54))))))
+            (pdb--atom-xyz-at-bol (line-beginning-position))))
       (re-search-forward "^ATOM  .....  C ")
       (let ((ctrue
-              (list
-               (string-to-number
-                (buffer-substring (+ (line-beginning-position) 30)
-                                  (+ (line-beginning-position) 38)))
-               (string-to-number
-                (buffer-substring (+ (line-beginning-position) 38)
-                                  (+ (line-beginning-position) 46)))
-               (string-to-number
-                (buffer-substring (+ (line-beginning-position) 46)
-                                  (+ (line-beginning-position) 54))))))
+              (pdb--atom-xyz-at-bol (line-beginning-position))))
 	    (re-search-forward "^ATOM  .....  O ")
 	    (let ((otrue
-                (list
-                 (string-to-number
-                  (buffer-substring (+ (line-beginning-position) 30)
-                                    (+ (line-beginning-position) 38)))
-                 (string-to-number
-                  (buffer-substring (+ (line-beginning-position) 38)
-                                    (+ (line-beginning-position) 46)))
-                 (string-to-number
-                  (buffer-substring (+ (line-beginning-position) 46)
-                                    (+ (line-beginning-position) 54))))))
+                (pdb--atom-xyz-at-bol (line-beginning-position))))
 	      (let* ((an1 (list (- (elt ntrue 0) (elt atrue 0))
                             (- (elt ntrue 1) (elt atrue 1))
                             (- (elt ntrue 2) (elt atrue 2))))
