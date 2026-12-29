@@ -1323,11 +1323,14 @@ If 3 numbers given, they apply to x,y and z independently."
 ;; MISCELLANEOUS
 (defun pdb-new-residue (pdb-test-number pdb-test-string)
   "Insert residue."
-  (interactive "nResidue number: \nsResidue type: ")
-  (if (< (length pdb-test-string) 1)
-      (error "ERROR[PDB]: Sequence is required"))
-  (setq pdb-test-string
-        (cdr (assoc-string pdb-test-string pdb-amino-lookup)))
+  (interactive "nResidue number: \nsResidue type (3-letter or 1-letter): ")
+  (let* ((input (upcase (string-trim pdb-test-string)))
+         (resname (or (cdr (assoc-string input pdb-amino-lookup))
+                      (and (assoc-string input pdb-record-lookup) input))))
+    (unless (and resname
+                 (assoc-string resname pdb-record-lookup))
+      (user-error "ERROR[PDB]: Unknown residue type %s" pdb-test-string))
+    (setq pdb-test-string resname))
   (goto-char (line-beginning-position))
   (setq pdb-start-user-region (point))
   (let
@@ -1346,11 +1349,14 @@ ATOM      4  O   GLY A   1       2.155   1.057   0.000  1.00 20.00           O\n
 
 (defun pdb-new-base (pdb-test-number pdb-test-string)
   "Insert base"
-  (interactive "nResidue number: \nsBase type: ")
-  (if (< (length pdb-test-string) 1)
-      (error "ERROR[PDB]: Sequence is required"))
-  (setq pdb-test-string
-        (cdr (assoc-string (concat "d" pdb-test-string) pdb-amino-lookup)))
+  (interactive "nResidue number: \nsBase type (A/C/G/T): ")
+  (let* ((input (upcase (string-trim pdb-test-string)))
+         (resname (cdr (assoc-string (concat "d" input)
+                                     pdb-amino-lookup))))
+    (unless (and resname
+                 (assoc-string resname pdb-record-lookup))
+      (user-error "ERROR[PDB]: Unknown base type %s" pdb-test-string))
+    (setq pdb-test-string resname))
   (goto-char (line-beginning-position))
   (setq pdb-start-user-region (point))
   (let ((str
