@@ -60,6 +60,7 @@
   "C-<tab>" #'move-to-tab-stop
   "M-n" #'pdb-forward-residue
   "M-p" #'pdb-back-residue
+  "C-c C-p" #'pdb-tools
   "C-M-n" #'pdb-forward-chain
   "C-M-p" #'pdb-back-chain)
 
@@ -116,6 +117,7 @@
      ["PDB entry"           pdb-new-pdb t])
     ("Miscellaneous"
      ["  Open in PYMOL"     pdb-view  t]
+     ["  pdb-tools ..."    pdb-tools t]
      ["  Toggle Fontification"
       (font-lock-mode)
       :style toggle
@@ -1728,6 +1730,26 @@ Replaces residue with new one and r/t's onto N-CA-C."
                       (concat "download/" code ".pdb"))
       (with-current-buffer buf
         (setq buffer-file-name (concat code ".pdb"))))))
+
+(declare-function pdb-tools-dispatch "pdb-tools-transient" nil)
+
+(defun pdb-tools ()
+  "Display the optional `pdb-tools' transient menu."
+  (interactive)
+  (unless (featurep 'pdb-tools-transient)
+    (let* ((source (or (symbol-file 'pdb-mode 'defun)
+                       buffer-file-name
+                       load-file-name))
+           (dir (if source
+                    (file-name-directory source)
+                  (file-name-directory
+                   (or (locate-library "pdb-mode")
+                       default-directory))))
+           (file (expand-file-name "pdb-tools-transient.el" dir)))
+      (if (file-readable-p file)
+          (load file nil nil t)
+        (require 'pdb-tools-transient nil nil))))
+  (call-interactively #'pdb-tools-dispatch))
 
 
 (defun pdb-sub-geturl (buf host port file)
