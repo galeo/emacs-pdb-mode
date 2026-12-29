@@ -1823,25 +1823,26 @@ Replaces residue with new one and r/t's onto N-CA-C."
   (let ((procname (get-buffer-process "*RASMOL*")))
     ;; Terminate previous Rasmol buffer, process etc
     (if procname
-	    (progn
-	      (set-process-sentinel procname nil)
-	      (pdb-view-sentinel procname nil))))
+        (progn
+          (set-process-sentinel procname nil)
+          (pdb-view-sentinel procname nil))))
   (pdb-sub-defineregion b e)
   (pdb-sub-markregion)
-  (setq pdb-rasmol-filestamp (make-temp-file "pdb-rasmol-" nil ".pdb"))
   (let ((procname)
-        (bufname "*RASMOL*"))
+        (bufname "*RASMOL*")
+        (temp-file (make-temp-file "pdb-rasmol-" nil ".pdb")))
     (write-region pdb-start-user-region
                   pdb-end-user-region
-                  pdb-rasmol-filestamp)
+                  temp-file)
     (shell-command
      (concat pdb-rasmol-name " "
-             (shell-quote-argument pdb-rasmol-filestamp) " &")
+             (shell-quote-argument temp-file) " &")
      bufname)
     (setq procname (get-buffer-process bufname))
     (unless procname
-      (delete-file pdb-rasmol-filestamp)
+      (delete-file temp-file)
       (user-error "ERROR[PDB]: Could not start %s" pdb-rasmol-name))
+    (process-put procname 'pdb-view-temp-file temp-file)
     (other-window 1 nil)
     (shrink-window (- (window-height) 4))
     (set-process-sentinel procname #'pdb-view-sentinel)
@@ -1850,9 +1851,10 @@ Replaces residue with new one and r/t's onto N-CA-C."
 ;; Process sentinels
 (defun pdb-view-sentinel (process string)
   "Process the results from the view connection."
-  (when (and pdb-rasmol-filestamp
-             (file-exists-p pdb-rasmol-filestamp))
-    (delete-file pdb-rasmol-filestamp))
+  (let ((temp-file (or (process-get process 'pdb-view-temp-file)
+                       pdb-rasmol-filestamp)))
+    (when (and temp-file (file-exists-p temp-file))
+      (delete-file temp-file)))
   (let ((buffer (process-buffer process)))
     (when (buffer-live-p buffer)
       (delete-windows-on buffer)
