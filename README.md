@@ -1,7 +1,8 @@
 emacs-pdb
 =========
 
-pdb-mode is an emacs-lisp minor mode for Emacs to perform a number of useful editing functions on Protein DataBank (PDB) formatted files. XEmacs and/or GNU Emacs are available for most computing platforms.
+pdb-mode is a GNU Emacs major mode for editing Protein Data Bank (PDB)
+formatted files. It requires GNU Emacs 28.1 or newer.
 
 Read more on implemented functions https://crystal.scb.uwa.edu.au/charlie/software/pdb-mode/
 
@@ -16,13 +17,11 @@ http://rna-tools.readthedocs.io/en/latest/emacs.html
 ## Install
 My installation config:
 
-      ;; pdb.el
-      (load-file "~/.emacs.d/plugins/pdb-mode/pdb-mode.el")
+      ;; pdb-mode.el
+      (add-to-list 'load-path "~/.emacs.d/plugins/pdb-mode")
+      (autoload 'pdb-mode "pdb-mode" nil t)
       (setq pdb-rasmol-name "/usr/bin/pymol")
-      (setq auto-mode-alist
-           (cons (cons "pdb$" 'pdb-mode) 
-                 auto-mode-alist ) )
-      (autoload 'pdb-mode "PDB")
+      (add-to-list 'auto-mode-alist '("\\.pdb\\'" . pdb-mode))
 
 ## How to customize the colors?
 You can play around with:

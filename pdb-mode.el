@@ -9,6 +9,7 @@
 ;; X-URL: http://stein.bioch.dundee.ac.uk/~charlie/scripts/pdb-mode.el
 ;; Version: Major update Jan 2002
 ;; Keywords: data
+;; Package-Requires: ((emacs "28.1"))
 
 ;; This file is not part of GNU Emacs.
 
@@ -39,9 +40,7 @@
 ;; (load-file "/{path-to}/pdb-mode.el")
 ;; ;; Need (setq pdb-rasmol-name "\"c:/Program Files/Rasmol/rw32b2a.exe\"")
 ;; ;; or something similar for windows
-;; (setq auto-mode-alist
-;;       (cons (cons "pdb$" 'pdb-mode) auto-mode-alist))
-;; (autoload 'pdb-mode "PDB")
+;; (add-to-list 'auto-mode-alist '("\\.pdb\\'" . pdb-mode))
 ;;
 
 ;;; Code:
@@ -2165,5 +2164,6 @@ C-M-p and C-M-n jump to the previous/next chain."
 					    (pdb-sub-frac2orth)))))))
 
 
+(provide 'pdb-mode)
 (provide 'pdb)
 ;; pdb-mode.el ends here
