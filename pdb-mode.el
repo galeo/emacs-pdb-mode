@@ -431,13 +431,20 @@ ATOM     13  C5  U   A   1       0.329   0.571   3.657  1.00 20.00\n")))
 
 
 ;; Set up font lock
+(defgroup pdb nil
+  "Customization group for PDB mode."
+  :group 'data
+  :prefix "pdb-")
+
 (defface pdb-key1-face
   '((t :background "dim gray"))
-  "Face used for pdb key fields.")
+  "Face used for pdb key fields."
+  :group 'pdb)
 
 (defface pdb-comment-face
   '((t :inherit font-lock-comment-face))
-  "Face used for pdb comment.")
+  "Face used for pdb comment."
+  :group 'pdb)
 
 (defvar pdb-mode-syntax-table
   (make-syntax-table (standard-syntax-table))
