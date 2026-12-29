@@ -531,8 +531,9 @@ ATOM     13  C5  U   A   1       0.329   0.571   3.657  1.00 20.00\n")))
 
 
 (defun pdb--activate-region ()
-  (exchange-point-and-mark)
-  (exchange-point-and-mark))
+  (when (marker-position (mark-marker))
+    (exchange-point-and-mark)
+    (exchange-point-and-mark)))
 
 
 (defun pdb-sub-selectlocal (pdb-test-string)
