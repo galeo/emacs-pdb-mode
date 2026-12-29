@@ -1264,10 +1264,12 @@ If 3 numbers given, they apply to x,y and z independently."
 (defun pdb-tidy-end ()
   "Add END after last ATOM/HETATM record."
   (interactive)
+  (goto-char (point-min))
+  (delete-matching-lines "^END\\b")
   (goto-char (point-max))
-  (re-search-backward "^\\(ATOM\\|HETATM\\)" nil 1 nil)
-  (forward-line)
-  (insert "END\n"))
+  (when (re-search-backward "^\\(ATOM\\|HETATM\\)" nil t)
+    (forward-line)
+    (insert "END\n")))
 
 (defun pdb-tidy-polyalanine  (b e)
   "Reduce to poly-ALA (leave GLY as GLY)."
