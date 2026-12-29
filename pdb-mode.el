@@ -1525,8 +1525,9 @@ Replaces residue with new one and r/t's onto N-CA-C."
 ;; pdb-specific
 (defun pdb-sub-pad ()
   "Pad out end of each line to char 80 with sensible values."
+  (when (< (- (line-end-position) (line-beginning-position)) 80)
   (let* (str
-         (rectyp (buffer-substring
+         (rectyp (buffer-substring-no-properties
                   (line-beginning-position)
                   (min (+ 6 (line-beginning-position))
                        (line-end-position))))
@@ -1545,7 +1546,7 @@ Replaces residue with new one and r/t's onto N-CA-C."
       (goto-char (line-end-position))
       (insert (substring str (* -1 diff2)))
       (when pdb-end-user-region
-        (setq pdb-end-user-region (+ diff2 pdb-end-user-region))))))
+        (setq pdb-end-user-region (+ diff2 pdb-end-user-region)))))))
 
 (defun pdb-sub-defineregion (b e)
   "Sort out region limits to cover complete records."
