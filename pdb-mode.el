@@ -1809,7 +1809,7 @@ Replaces residue with new one and r/t's onto N-CA-C."
           (+ (* x r6) (* y r7) (* z r8)))))
 
 (defun pdb-sub-dihedral (p1 p2 p3 p4)
-  "Calculate angle between 2 vectors."
+  "Calculate dihedral angle between four points in degrees."
   (let* ((v1 (list (-(elt p2 0) (elt p1 0))
                    (-(elt p2 1) (elt p1 1))
                    (-(elt p2 2) (elt p1 2))))
@@ -1823,7 +1823,10 @@ Replaces residue with new one and r/t's onto N-CA-C."
 	     (q (pdb-sub-cross v2 v3))
 	     (theta (pdb-sub-angle p q))
 	     (r (pdb-sub-cross p q))
-	     (n (/(pdb-sub-dot v2 r) (abs (pdb-sub-dot v2 r)))))
+	     (dot-v2-r (pdb-sub-dot v2 r))
+	     (n (if (zerop dot-v2-r)
+	            0
+	          (/ dot-v2-r (abs dot-v2-r)))))
     (* n theta)))
 
 
@@ -1851,8 +1854,14 @@ Replaces residue with new one and r/t's onto N-CA-C."
 
 (defun pdb-sub-anglerad (v1 v2)
   "Calculate angle (radians) between 2 vectors."
-  (acos (/ (pdb-sub-dot v1 v2)
-           (* (pdb-sub-len v1) (pdb-sub-len v2)))))
+  (let* ((len1 (pdb-sub-len v1))
+         (len2 (pdb-sub-len v2))
+         (denominator (* len1 len2)))
+    (if (zerop denominator)
+        0.0
+      (acos (max -1.0
+                 (min 1.0
+                      (/ (pdb-sub-dot v1 v2) denominator)))))))
 
 ;; Mouse bindings
 (defun pdb-sub-mouse-cmouse2 (event)
