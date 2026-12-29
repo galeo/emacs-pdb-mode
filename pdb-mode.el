@@ -1872,39 +1872,37 @@ Replaces residue with new one and r/t's onto N-CA-C."
   (goto-char (line-beginning-position))
   (let ((view-read-only nil))
     (kill-buffer (get-buffer-create (upcase c)))
-    (message (concat "Obtaining coordinates for " c " from PDB ..."))
-    (pdb-sub-geturl (get-buffer-create (upcase c))
-                    "oca.ebi.ac.uk" 80 (concat "oca-bin/send-pdb?id=" c))
-    (setq buffer-file-name (concat c ".pdb"))))
+    (let ((buf (get-buffer-create (upcase c))))
+      (message (concat "Obtaining coordinates for " c " from PDB ..."))
+      (pdb-sub-geturl buf "oca.ebi.ac.uk" 80
+                      (concat "oca-bin/send-pdb?id=" c))
+      (with-current-buffer buf
+        (setq buffer-file-name (concat c ".pdb"))))))
 
 (defun pdb-new-hicup (c)
   "Insert compound from HICUP."
   (interactive "sPDB residue name: ")
   (goto-char (line-beginning-position))
-  (let ((bufname buffer-file-name))
-    (cond ((string= c "o2")
-           (pdb-sub-geturl
-            (get-buffer-create
-             (concat "HICUP-" (buffer-name (current-buffer))))
-            "xray.bmc.uu.se" 80
-            (concat "hicup/" (upcase c) "_/" (downcase c) "_clean_pdb.txt")))
-	      ((= (length c) 3)
-           (pdb-sub-geturl
-            (get-buffer-create
-             (concat "HICUP-" (buffer-name (current-buffer))))
-            "xray.bmc.uu.se" 80
-            (concat "hicup/" (upcase c) "/" (downcase c) "_clean_pdb.txt")))
-	      ((< (length c) 3)
-           (pdb-sub-geturl
-            (get-buffer-create
-             (concat "HICUP-" (buffer-name (current-buffer))))
-            "xray.bmc.uu.se" 80
-            (concat "hicup/_" (upcase c) "/" (downcase c) "_clean_pdb.txt")))
-	      ((> (length c) 3)
-           (error "ERROR[PDB]: Residue name too long (3 chars max.)")))
-    (setq buffer-file-name bufname)
-    (message (concat "Coords for " (upcase c)
-                     " courtesy of HICUP - http://xray.bmc.uu.se/hicup/"))))
+  (cond
+   ((string= c "o2")
+    (pdb-sub-geturl
+     (get-buffer-create (concat "HICUP-" (buffer-name (current-buffer))))
+     "xray.bmc.uu.se" 80
+     (concat "hicup/" (upcase c) "_/" (downcase c) "_clean_pdb.txt")))
+   ((= (length c) 3)
+    (pdb-sub-geturl
+     (get-buffer-create (concat "HICUP-" (buffer-name (current-buffer))))
+     "xray.bmc.uu.se" 80
+     (concat "hicup/" (upcase c) "/" (downcase c) "_clean_pdb.txt")))
+   ((< (length c) 3)
+    (pdb-sub-geturl
+     (get-buffer-create (concat "HICUP-" (buffer-name (current-buffer))))
+     "xray.bmc.uu.se" 80
+     (concat "hicup/_" (upcase c) "/" (downcase c) "_clean_pdb.txt")))
+   ((> (length c) 3)
+    (error "ERROR[PDB]: Residue name too long (3 chars max.)")))
+  (message (concat "Coords for " (upcase c)
+                   " courtesy of HICUP - http://xray.bmc.uu.se/hicup/")))
 
 (defun pdb-sub-posturl (data)
   "Attempt to download a POST request into a buffer."
@@ -1944,7 +1942,6 @@ Replaces residue with new one and r/t's onto N-CA-C."
   (let (tcp-connection sent)
     (unwind-protect
         (progn
-          (set-buffer buf)
           (or
            (setq tcp-connection
                  (open-network-stream (buffer-name buf) buf host port))
