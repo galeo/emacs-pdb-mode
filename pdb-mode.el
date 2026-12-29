@@ -1978,39 +1978,35 @@ Replaces residue with new one and r/t's onto N-CA-C."
 	      (pdb-view-sentinel procname nil))))
   (pdb-sub-defineregion b e)
   (pdb-sub-markregion)
-  (setq pdb-rasmol-filestamp
-        (concat (getenv "PWD")
-                "/tmp/#tmp"
-                (number-to-string (elt (current-time) 1))
-                (number-to-string (emacs-pid))
-                "#"))
+  (setq pdb-rasmol-filestamp (make-temp-file "pdb-rasmol-" nil ".pdb"))
   (let ((procname)
-	    (bufname "*RASMOL*"))
+        (bufname "*RASMOL*"))
     (write-region pdb-start-user-region
                   pdb-end-user-region
                   pdb-rasmol-filestamp)
-    ;; shell-command in Xemacs returns a process,
-    ;; but in GNU emacs it returns a symbol.
-    ;; I want a process, so I have to use add an extra line for Emacs.
-    ;; shell-command in Xemacs fails to put the process output in a buffer
-    ;; named as the final argument, so an extra line is needed.
-    (setq procname
-          (shell-command
-           (concat pdb-rasmol-name " " pdb-rasmol-filestamp "&")
-           bufname))
+    (shell-command
+     (concat pdb-rasmol-name " "
+             (shell-quote-argument pdb-rasmol-filestamp) " &")
+     bufname)
     (setq procname (get-buffer-process bufname))
-    (other-window 1 nil )
+    (unless procname
+      (delete-file pdb-rasmol-filestamp)
+      (user-error "ERROR[PDB]: Could not start %s" pdb-rasmol-name))
+    (other-window 1 nil)
     (shrink-window (- (window-height) 4))
-    (set-process-sentinel procname `pdb-view-sentinel)
+    (set-process-sentinel procname #'pdb-view-sentinel)
     (goto-char (point-max))))
 
 ;; Process sentinels
 (defun pdb-view-sentinel (process string)
   "Process the results from the view connection."
+  (when (and pdb-rasmol-filestamp
+             (file-exists-p pdb-rasmol-filestamp))
+    (delete-file pdb-rasmol-filestamp))
   (let ((buffer (process-buffer process)))
-    (delete-file pdb-rasmol-filestamp)
-    (delete-windows-on buffer)
-    (kill-buffer buffer))
+    (when (buffer-live-p buffer)
+      (delete-windows-on buffer)
+      (kill-buffer buffer)))
   (message (concat "RASMOL session " string)))
 
 
