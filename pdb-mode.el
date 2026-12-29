@@ -201,8 +201,8 @@
       :selected font-lock-mode])))
 
 ;; initialize some variables
-(defvar pdb-start-user-region nil)
-(defvar pdb-end-user-region nil)
+(defvar-local pdb-start-user-region nil)
+(defvar-local pdb-end-user-region nil)
 (defvar pdb-rasmol-name "rasmol"
   "Full path to rasmol executable.
 
