@@ -1300,13 +1300,16 @@ If 3 numbers given, they apply to x,y and z independently."
   (pdb-sub-markregion))
 
 (defun pdb-tidy-end ()
-  "Add END after last ATOM/HETATM record."
+  "Add END after the last coordinate record."
   (interactive)
   (goto-char (point-min))
   (delete-matching-lines "^END\\b")
   (goto-char (point-max))
-  (when (re-search-backward "^\\(ATOM\\|HETATM\\)" nil t)
+  (when (re-search-backward
+         "^\\(ATOM\\|HETATM\\|ANISOU\\|TER\\)" nil t)
     (forward-line)
+    (unless (bolp)
+      (insert "\n"))
     (insert "END\n")))
 
 (defun pdb-tidy-polyalanine  (b e)
