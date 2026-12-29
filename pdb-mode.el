@@ -1213,7 +1213,8 @@ If 3 numbers given, they apply to x,y and z independently."
           (+ (line-beginning-position) 11)))
       0)))
 
-(defun pdb-new-residue (pdb-test-number pdb-test-string)
+(defun pdb-new-residue (pdb-test-number pdb-test-string
+                         &optional defer-renumber)
   "Insert residue."
   (interactive "nResidue number: \nsResidue type (3-letter or 1-letter): ")
   (let* ((input (upcase (string-trim pdb-test-string)))
@@ -1224,7 +1225,9 @@ If 3 numbers given, they apply to x,y and z independently."
       (user-error "ERROR[PDB]: Unknown residue type %s" pdb-test-string))
     (setq pdb-test-string resname))
   (let* ((insert-start (line-beginning-position))
-         (start-serial (1+ (pdb--previous-atom-serial insert-start))))
+         (start-serial
+          (unless defer-renumber
+            (1+ (pdb--previous-atom-serial insert-start)))))
     (goto-char insert-start)
     (setq pdb-start-user-region insert-start)
   (let
@@ -1236,7 +1239,8 @@ ATOM      4  O   GLY A   1       2.155   1.057   0.000  1.00 20.00           O\n
     (let ((str (concat str (cdr (assoc-string pdb-test-string pdb-record-lookup)))))
       (insert str)))
   (let ((insert-end (copy-marker (point))))
-    (pdb-renumber-atoms insert-start (point-max) start-serial)
+    (unless defer-renumber
+      (pdb-renumber-atoms insert-start (point-max) start-serial))
     (let ((end (marker-position insert-end)))
       (setq pdb-start-user-region insert-start
             pdb-end-user-region end)
@@ -1246,7 +1250,8 @@ ATOM      4  O   GLY A   1       2.155   1.057   0.000  1.00 20.00           O\n
     (set-marker insert-end nil))
   (setq pdb-test-number (+ pdb-test-number 1))))
 
-(defun pdb-new-base (pdb-test-number pdb-test-string)
+(defun pdb-new-base (pdb-test-number pdb-test-string
+                      &optional defer-renumber)
   "Insert base"
   (interactive "nResidue number: \nsBase type (A/C/G/T): ")
   (let* ((input (upcase (string-trim pdb-test-string)))
@@ -1257,7 +1262,9 @@ ATOM      4  O   GLY A   1       2.155   1.057   0.000  1.00 20.00           O\n
       (user-error "ERROR[PDB]: Unknown base type %s" pdb-test-string))
     (setq pdb-test-string resname))
   (let* ((insert-start (line-beginning-position))
-         (start-serial (1+ (pdb--previous-atom-serial insert-start))))
+         (start-serial
+          (unless defer-renumber
+            (1+ (pdb--previous-atom-serial insert-start)))))
     (goto-char insert-start)
     (setq pdb-start-user-region insert-start)
   (let ((str
@@ -1275,7 +1282,8 @@ ATOM     11  O3* A   A   1       0.272  -1.450  -2.624  1.00 20.00\n"))
     (let ((str (concat str (cdr (assoc-string pdb-test-string pdb-record-lookup)))))
       (insert str)))
   (let ((insert-end (copy-marker (point))))
-    (pdb-renumber-atoms insert-start (point-max) start-serial)
+    (unless defer-renumber
+      (pdb-renumber-atoms insert-start (point-max) start-serial))
     (let ((end (marker-position insert-end)))
       (setq pdb-start-user-region insert-start
             pdb-end-user-region end)
@@ -1292,26 +1300,38 @@ Reads in start number and a single letter code sequence,
 ignoring anything but standard 20 amino acids."
   (interactive
    "nNumber of first residue: \nsInput sequence (single letter): ")
-  (let ((i 0))
+  (let* ((i 0)
+         (insert-start (line-beginning-position))
+        (start-serial (1+ (pdb--previous-atom-serial insert-start)))
+        (inserted nil))
     (while (< i (length pdb-test-string))
       (let ((str (upcase (substring pdb-test-string i (1+ i)))))
-	    (if (string-match "[ACDEFGHIKLMNPQRSTVWY]" str)
-	        (progn (pdb-new-residue (+ pdb-test-number i) str)))
-	    (setq i (1+ i))))))
+        (when (string-match "[ACDEFGHIKLMNPQRSTVWY]" str)
+          (pdb-new-residue (+ pdb-test-number i) str t)
+          (setq inserted t)))
+      (setq i (1+ i)))
+    (when inserted
+      (pdb-renumber-atoms insert-start (point-max) start-serial))))
 
 (defun pdb-new-dnaseq (pdb-test-number pdb-test-string)
   "Create dummy DNA bases from sequence.
 
 Reads in start number and a single letter code sequence,
-ignoring anything but standard 4 bases"
+ignoring anything but standard 4 bases."
   (interactive
    "nNumber of first residue: \nsInput sequence (single letter): ")
-  (let ((i 0))
+  (let* ((i 0)
+         (insert-start (line-beginning-position))
+        (start-serial (1+ (pdb--previous-atom-serial insert-start)))
+        (inserted nil))
     (while (< i (length pdb-test-string))
       (let ((str (upcase (substring pdb-test-string i (1+ i)))))
-	    (if (string-match "[ACGT]" str)
-	        (progn (pdb-new-base (+ pdb-test-number i) str)))
-	    (setq i (1+ i))))))
+        (when (string-match "[ACGT]" str)
+          (pdb-new-base (+ pdb-test-number i) str t)
+          (setq inserted t)))
+      (setq i (1+ i)))
+    (when inserted
+      (pdb-renumber-atoms insert-start (point-max) start-serial))))
 
 (defun pdb-change-mutate (pdb-test-string)
   "Mutate current residue.
