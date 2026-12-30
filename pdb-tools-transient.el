@@ -426,29 +426,86 @@ When MULTI is non-nil, pass -multi."
       (with-current-buffer "*pdb-tools: pdb_fromcif*"
         (pdb-mode)))))
 
+(defun pdb-tools--fetch-sentinel (process _event)
+  "Handle completion of an asynchronous `pdb_fetch` process."
+  (unless (process-live-p process)
+    (let* ((out-buf (process-buffer process))
+           (err-buf (process-get process 'pdb-tools-fetch-stderr))
+           (exit (process-exit-status process))
+           (stdout
+            (when (buffer-live-p out-buf)
+              (with-current-buffer out-buf (buffer-string))))
+           (stderr
+            (when (buffer-live-p err-buf)
+              (with-current-buffer err-buf (buffer-string))))
+           (ok (and (integerp exit)
+                    (zerop exit)
+                    (> (length stdout) 0)
+                    (or (not stderr)
+                        (string-empty-p (string-trim stderr))))))
+      (if ok
+          (progn
+            (with-current-buffer out-buf
+              (pdb-mode)
+              (setq buffer-file-name
+                    (process-get process 'pdb-tools-fetch-file)))
+            (when (buffer-live-p err-buf)
+              (kill-buffer err-buf))
+            (pop-to-buffer out-buf)
+            (message "Coords for %s downloaded with pdb_fetch"
+                     (process-get process 'pdb-tools-fetch-code)))
+        (when (buffer-live-p out-buf)
+          (kill-buffer out-buf))
+        (if (and (buffer-live-p err-buf)
+                 stderr
+                 (not (string-empty-p (string-trim stderr))))
+            (progn
+              (with-current-buffer err-buf
+                (goto-char (point-min)))
+              (pop-to-buffer err-buf)
+              (message "ERROR[PDB]: pdb_fetch failed: %s"
+                       (string-trim stderr)))
+          (when (buffer-live-p err-buf)
+            (kill-buffer err-buf))
+          (message "ERROR[PDB]: pdb_fetch failed with exit status %S"
+                   exit))))))
+
 (defun pdb-tools-fetch (code biounit)
-  "Fetch PDB entry CODE with `pdb_fetch'.
+  "Fetch PDB entry CODE asynchronously with `pdb_fetch'.
 When BIOUNIT is non-nil, request the first biological assembly."
   (interactive
    (list (pdb-tools--read-required "PDB ID (4 characters): ")
          (yes-or-no-p "Download biological assembly? ")))
-  (let ((code (downcase (string-trim code))))
+  (let* ((code (downcase (string-trim code)))
+         (exe (pdb-tools--find-executable "pdb_fetch")))
     (unless (and (= (length code) 4)
                  (string-match-p "^[a-z0-9]+$" code))
       (user-error
        "ERROR[PDB]: PDB ID must be 4 alphanumeric characters"))
-    (let ((status
-           (pdb-tools--run
-            "pdb_fetch"
-            (append (when biounit '("-biounit")) (list code))
-            t)))
-      (when (and (integerp status) (zerop status))
-        (let ((out "*pdb-tools: pdb_fetch*"))
-          (with-current-buffer out
-            (pdb-mode)
-            (setq buffer-file-name
-                  (concat code (if biounit ".pdb1" ".pdb"))))
-          (pop-to-buffer out))))))
+    (unless exe
+      (user-error "ERROR[PDB]: pdb-tools executable not found: pdb_fetch"))
+    (let* ((out-buf (get-buffer-create "*pdb-tools: pdb_fetch*"))
+           (err-buf (get-buffer-create "*pdb-tools: pdb_fetch stderr*"))
+           (args (append (when biounit '("-biounit")) (list code))))
+      (with-current-buffer out-buf
+        (let ((inhibit-read-only t))
+          (erase-buffer)))
+      (with-current-buffer err-buf
+        (let ((inhibit-read-only t))
+          (erase-buffer)))
+      (let ((process
+             (make-process
+              :name (format "pdb-tools-fetch-%s" code)
+              :buffer out-buf
+              :stderr err-buf
+              :command (cons exe args)
+              :noquery t
+              :sentinel #'pdb-tools--fetch-sentinel)))
+        (process-put process 'pdb-tools-fetch-stderr err-buf)
+        (process-put process 'pdb-tools-fetch-file
+                     (concat code (if biounit ".pdb1" ".pdb")))
+        (process-put process 'pdb-tools-fetch-code code)
+        (message "Fetching PDB entry %s ..." code)))))
 
 (defun pdb-tools-head (count)
   "Keep the first COUNT coordinate records with `pdb_head'."
