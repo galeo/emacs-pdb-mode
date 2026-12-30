@@ -1702,8 +1702,49 @@ Replaces residue with new one and r/t's onto N-CA-C."
 
 ;;Web connection
 
+(defun pdb--http-body ()
+  "Return the body of the HTTP response in the current buffer."
+  (save-excursion
+    (goto-char (point-min))
+    (if (re-search-forward "\r?\n\r?\n" nil t)
+        (buffer-substring-no-properties (point) (point-max))
+      (buffer-substring-no-properties (point-min) (point-max)))))
+
+(defun pdb--download-pdb-callback (status target file-name)
+  "Handle asynchronous PDB download STATUS into TARGET buffer.
+FILE-NAME is assigned as the target buffer file name."
+  (let* ((url-buffer (current-buffer))
+         (ok (and (not (plist-member status :error))
+                  (pdb--http-response-ok-p)))
+         (body (when ok (pdb--http-body))))
+    (if ok
+        (progn
+          (when (buffer-live-p target)
+            (with-current-buffer target
+              (let ((inhibit-read-only t))
+                (erase-buffer)
+                (insert body))
+              (setq buffer-file-name file-name)
+              (pdb-mode))
+            (pop-to-buffer target))
+          (message "Coords for PDB entry downloaded from RCSB"))
+      (let ((reason
+             (if (plist-member status :error)
+                 (format "%S" (plist-get status :error))
+               (pdb--http-status-line))))
+        (when (buffer-live-p target)
+          (with-current-buffer target
+            (let ((inhibit-read-only t))
+              (erase-buffer)
+              (insert (format "ERROR[PDB]: PDB download failed: %s\n"
+                              reason))))
+          (pop-to-buffer target))
+        (message "ERROR[PDB]: PDB download failed: %s" reason)))
+    (when (buffer-live-p url-buffer)
+      (kill-buffer url-buffer))))
+
 (defun pdb-new-pdb (id)
-  "Download a PDB entry from RCSB into a new buffer."
+  "Download a PDB entry from RCSB into a new buffer asynchronously."
   (interactive "sPDB ID (4 characters): ")
   (goto-char (line-beginning-position))
   (let* ((id (string-trim id))
@@ -1721,10 +1762,12 @@ Replaces residue with new one and r/t's onto N-CA-C."
       (with-current-buffer buf
         (erase-buffer))
       (message (concat "Obtaining coordinates for " code " from PDB ..."))
-      (pdb-sub-geturl buf "files.rcsb.org" 443
-                      (concat "download/" code ".pdb"))
-      (with-current-buffer buf
-        (setq buffer-file-name (concat code ".pdb"))))))
+      (require 'url)
+      (url-retrieve
+       (concat "https://files.rcsb.org/download/" code ".pdb")
+       #'pdb--download-pdb-callback
+       (list buf (concat code ".pdb"))
+       t t))))
 
 (declare-function pdb-tools-dispatch "pdb-tools-transient" nil)
 
@@ -1746,32 +1789,6 @@ Replaces residue with new one and r/t's onto N-CA-C."
         (require 'pdb-tools-transient nil nil))))
   (call-interactively #'pdb-tools-dispatch))
 
-
-(defun pdb-sub-geturl (buf host port file)
-  "Attempt to download a URL into a buffer."
-  (let (tcp-connection sent)
-    (unwind-protect
-        (progn
-          (or
-           (setq tcp-connection
-                 (if (= port 443)
-                     (open-network-stream
-                      (buffer-name buf) buf host port :type 'tls)
-                   (open-network-stream (buffer-name buf) buf host port)))
-           (error "ERROR[PDB]: Could not open connection to %s:%d"
-                  host port))
-          (process-send-string
-           tcp-connection
-           (concat "GET /" file " HTTP/1.0\r\nHost:" host "\r\n\r\n"))
-          (message (concat "Connecting to " host))
-          (set-process-sentinel tcp-connection #'pdb-ebi-sentinel)
-          (message
-           (concat "Downloading " (buffer-name buf)
-                   " from " host " . Be patient ..."))
-          (setq sent t))
-      (unless sent
-        (when (and tcp-connection (process-live-p tcp-connection))
-          (delete-process tcp-connection))))))
 
 (defun pdb-view  (b e)
   "Display selected atoms in PyMOL."
@@ -1813,42 +1830,6 @@ Replaces residue with new one and r/t's onto N-CA-C."
       (kill-buffer buffer)))
   (message (concat "PyMOL session " string)))
 
-
-(defun pdb-ebi-sentinel (process _event)
-  "Process the downloaded PDB response."
-  (unless (process-live-p process)
-    (let ((buffer (or (process-buffer process)
-                     (get-buffer-create (process-name process)))))
-      (unwind-protect
-          (progn
-            (pop-to-buffer buffer)
-            (if (pdb--http-response-ok-p)
-                (progn
-                  (let ((inhibit-read-only t))
-                    (goto-char (point-min))
-                    (save-excursion
-                      (while (re-search-forward "<[^>]*>" nil t)
-                        (replace-match "" nil nil)))
-                    (save-excursion
-                      (while (re-search-forward "&gt" nil t)
-                        (replace-match ">" nil nil)))
-                    (save-excursion
-                      (while (re-search-forward "&lt" nil t)
-                        (replace-match "<" nil nil)))
-                    (save-excursion
-                      (delete-matching-lines
-                       (concat
-                        "\\(PDB Full entry for \\|^HTTP/1"
-                        "\\|^Date:\\|^Server:\\|^ETag:\\|^Accept-Ranges:"
-                        "\\|^Last-Modified:\\|^Connection:\\|^Content-Type:"
-                        "\\|^Content-Length:\\|^$\\|\r\\)")))
-                  (pdb-mode)
-                  (message
-                   (concat "Coords for " (process-name process)
-                           " courtesy of RCSB PDB - https://www.rcsb.org/"))))
-              (message "ERROR[PDB]: PDB download failed: %s"
-                       (pdb--http-status-line))))
-        (delete-process process)))))
 
 ;;;###autoload
 (define-derived-mode pdb-mode nil "PDB"
