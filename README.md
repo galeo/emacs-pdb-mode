@@ -43,10 +43,10 @@ Original project page:
 (add-to-list 'load-path "~/.emacs.d/plugins/pdb-mode")
 (autoload 'pdb-mode "pdb-mode" nil t)
 (add-to-list 'auto-mode-alist '("\\.pdb\\'" . pdb-mode))
-(setq pdb-pymol-name "/usr/bin/pymol")
+(setq pdb-pymol-executable "/usr/bin/pymol")
 ```
 
-`pdb-pymol-name` may be a bare command name or a full path to PyMOL.
+`pdb-pymol-executable` may be a bare command name or a full path to PyMOL.
 A bare `pymol` command is sufficient when it is in `exec-path`.
 `pdb-new-pdb` downloads from `https://files.rcsb.org/` and requires
 network access and a four-character alphanumeric PDB ID.
@@ -58,7 +58,7 @@ network access and a four-character alphanumeric PDB ID.
   :load-path "~/.emacs.d/plugins/pdb-mode"
   :mode "\\.pdb\\'"
   :config
-  (setq pdb-pymol-name "/usr/bin/pymol")
+  (setq pdb-pymol-executable "/usr/bin/pymol")
   ;; Optional: set when pdb-tools is not found automatically.
   (setq pdb-tools-directory "/path/to/pdb-tools/bin"))
 ```

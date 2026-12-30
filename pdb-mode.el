@@ -38,7 +38,7 @@
 ;; add it to the site-start.el) and visit a pdb file.
 ;;
 ;; (load-file "/{path-to}/pdb-mode.el")
-;; ;; Need (setq pdb-pymol-name "\"c:/Program Files/PyMOL/PyMOL.exe\"")
+;; ;; Need (setq pdb-pymol-executable "\"c:/Program Files/PyMOL/PyMOL.exe\"")
 ;; ;; or something similar for windows
 ;; (add-to-list 'auto-mode-alist '("\\.pdb\\'" . pdb-mode))
 ;;
@@ -126,7 +126,7 @@
 ;; initialize some variables
 (defvar-local pdb-start-user-region nil)
 (defvar-local pdb-end-user-region nil)
-(defvar pdb-pymol-name "pymol"
+(defvar pdb-pymol-executable "pymol"
   "Executable name or full path to PyMOL.
 
 A bare command name is sufficient if `pymol' is in `exec-path'.
@@ -1788,13 +1788,13 @@ Replaces residue with new one and r/t's onto N-CA-C."
                   pdb-end-user-region
                   temp-file)
     (shell-command
-     (concat pdb-pymol-name " "
+     (concat pdb-pymol-executable " "
              (shell-quote-argument temp-file) " &")
      bufname)
     (setq procname (get-buffer-process bufname))
     (unless procname
       (delete-file temp-file)
-      (user-error "ERROR[PDB]: Could not start %s" pdb-pymol-name))
+      (user-error "ERROR[PDB]: Could not start %s" pdb-pymol-executable))
     (process-put procname 'pdb-view-temp-file temp-file)
     (other-window 1 nil)
     (shrink-window (- (window-height) 4))

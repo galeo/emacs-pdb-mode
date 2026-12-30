@@ -34,10 +34,10 @@ undo 都可正常使用。该模式还支持可选的外部 `pdb-tools` 集成�
 (add-to-list 'load-path "~/.emacs.d/plugins/pdb-mode")
 (autoload 'pdb-mode "pdb-mode" nil t)
 (add-to-list 'auto-mode-alist '("\\.pdb\\'" . pdb-mode))
-(setq pdb-pymol-name "/usr/bin/pymol")
+(setq pdb-pymol-executable "/usr/bin/pymol")
 ```
 
-`pdb-pymol-name` 可以是命令名或 PyMOL 可执行文件的完整路径；如果
+`pdb-pymol-executable` 可以是命令名或 PyMOL 可执行文件的完整路径；如果
 `pymol` 已在 `exec-path` 中，直接写命令名即可。`pdb-new-pdb` 从
 `https://files.rcsb.org/` 下载，需要网络访问和四位字母数字组成的 PDB ID。
 
@@ -48,7 +48,7 @@ undo 都可正常使用。该模式还支持可选的外部 `pdb-tools` 集成�
   :load-path "~/.emacs.d/plugins/pdb-mode"
   :mode "\\.pdb\\'"
   :config
-  (setq pdb-pymol-name "/usr/bin/pymol")
+  (setq pdb-pymol-executable "/usr/bin/pymol")
   ;; 可选：pdb-tools 无法自动找到时显式指定。
   (setq pdb-tools-directory "/path/to/pdb-tools/bin"))
 ```
