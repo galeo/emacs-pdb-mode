@@ -359,7 +359,7 @@ ATOM     13  C5  U   A   1       0.329   0.571   3.657  1.00 20.00\n")))
   :group 'pdb)
 
 (defface pdb-key1-face
-  '((t :background "dim gray"))
+  '((t :inherit highlight))
   "Face used for pdb key fields."
   :group 'pdb)
 
