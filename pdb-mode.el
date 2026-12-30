@@ -1792,10 +1792,7 @@ Replaces residue with new one and r/t's onto N-CA-C."
                 (start-process "PYMOL" bufname
                                pdb-pymol-executable temp-file))
           (process-put procname 'pdb-view-temp-file temp-file)
-          (set-process-sentinel procname #'pdb-view-sentinel)
-          (other-window 1 nil)
-          (shrink-window (- (window-height) 4))
-          (goto-char (point-max)))
+          (set-process-sentinel procname #'pdb-view-sentinel))
       (unless procname
         (when (file-exists-p temp-file)
           (delete-file temp-file))))))
