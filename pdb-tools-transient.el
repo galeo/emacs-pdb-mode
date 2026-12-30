@@ -26,16 +26,26 @@ When nil, search `exec-path' and Conda environment bin directories."
   :group 'pdb)
 
 (defun pdb-tools--find-executable (script)
-  "Return the absolute path of pdb-tools executable SCRIPT, or nil."
+  "Return the absolute path of pdb-tools executable SCRIPT, or nil.
+Search `pdb-tools-directory', `exec-path', the active Conda environment,
+and sorted Conda environment `bin' directories."
   (or (when pdb-tools-directory
         (let ((path (expand-file-name script pdb-tools-directory)))
           (and (file-executable-p path) path)))
       (executable-find script)
-      (let ((found nil))
-        (dolist (dir (append
-                      (file-expand-wildcards "~/.conda/envs/*/bin")
-                      (file-expand-wildcards "~/miniconda3/envs/*/bin")
-                      (file-expand-wildcards "~/anaconda3/envs/*/bin")))
+      (let ((conda-prefix (getenv "CONDA_PREFIX")))
+        (when conda-prefix
+          (let ((path (expand-file-name
+                       script (expand-file-name "bin" conda-prefix))))
+            (and (file-executable-p path) path))))
+      (let ((found nil)
+            (dirs (sort
+                   (append
+                    (file-expand-wildcards "~/.conda/envs/*/bin")
+                    (file-expand-wildcards "~/miniconda3/envs/*/bin")
+                    (file-expand-wildcards "~/anaconda3/envs/*/bin"))
+                   #'string<)))
+        (dolist (dir dirs)
           (let ((path (expand-file-name script dir)))
             (when (and (not found) (file-executable-p path))
               (setq found path))))

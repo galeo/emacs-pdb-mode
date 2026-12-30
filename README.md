@@ -88,7 +88,8 @@ and `Miscellaneous`.
 
 Install the external `pdb-tools` command-line suite separately, for
 example with `pip install pdb-tools`.  By default the integration
-searches `exec-path` and common Conda environment `bin` directories.
+searches `exec-path`, the active Conda environment (`CONDA_PREFIX`), and
+sorted Conda environment `bin` directories.
 Set an explicit directory when needed:
 
 ```elisp

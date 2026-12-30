@@ -76,7 +76,8 @@ undo 都可正常使用。该模式还支持可选的外部 `pdb-tools` 集成�
 ## 可选的 pdb-tools 集成
 
 需要单独安装外部 `pdb-tools` 命令行套件，例如 `pip install pdb-tools`。
-默认会从 `exec-path` 和常见 Conda 环境的 `bin` 目录寻找可执行文件；也可
+默认会从 `exec-path`、当前 Conda 环境（`CONDA_PREFIX`）和按名称排序的
+Conda 环境 `bin` 目录寻找可执行文件；也可
 显式设置目录：
 
 ```elisp
