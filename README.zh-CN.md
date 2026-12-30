@@ -99,20 +99,6 @@ Apache-2.0 许可证。
 `pdb-font-lock-chunk-size` 控制 lazy fontification 的 chunk 大小，默认
 1500 个字符。
 
-## 截图
-
-选择残基：
-
-![选择残基](doc/screenshota.png)
-
-修改链 ID：
-
-![修改链 ID](doc/screenshotc.png)
-
-把部分 PDB 内容直接发送到 PyMOL：
-
-![发送到 PyMOL](doc/screenshotb.png)
-
 ## 限制
 
 - 本模式编辑 PDB 格式文本，不实现 mmCIF 编辑；`pdb_tocif` 和

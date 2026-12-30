@@ -116,20 +116,6 @@ Use `M-x list-colors-display` to inspect available color names.
 `pdb-font-lock-chunk-size` controls the lazy fontification chunk size
 (default 1500 characters).
 
-## Screenshots
-
-Select a residue:
-
-![Select a residue](doc/screenshota.png)
-
-Change chain ID:
-
-![Change chain ID](doc/screenshotc.png)
-
-Send part of a PDB file directly to PyMOL:
-
-![Send to PyMOL](doc/screenshotb.png)
-
 ## Limitations
 
 - The mode edits PDB format text; mmCIF editing is not implemented.
