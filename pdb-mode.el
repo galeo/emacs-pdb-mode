@@ -37,9 +37,8 @@
 ;; line to your .emacs (or get your sysadmin to
 ;; add it to the site-start.el) and visit a pdb file.
 ;;
-;; (load-file "/{path-to}/pdb-mode.el")
-;; ;; Need (setq pdb-pymol-executable "\"c:/Program Files/PyMOL/PyMOL.exe\"")
-;; ;; or something similar for windows
+;; (load-file "/path/to/pdb-mode.el")
+;; (setq pdb-pymol-executable "/usr/bin/pymol")
 ;; (add-to-list 'auto-mode-alist '("\\.pdb\\'" . pdb-mode))
 ;;
 
@@ -130,7 +129,7 @@
   "Executable name or full path to PyMOL.
 
 A bare command name is sufficient if `pymol' is in `exec-path'.
-For a Windows path containing spaces, include the necessary quotes.")
+For a path containing spaces, include the necessary quotes.")
 
 (defvar pdb-amino-lookup nil
   "Lookup table to convert single-letter to three-letter amino acid codes")
