@@ -118,6 +118,12 @@ actions prompt for an output directory and write files there.  The
 integration invokes external executables and does not redistribute
 `pdb-tools` source code.  `pdb-tools` itself is licensed Apache-2.0.
 
+Several pdb-tools actions overlap native `pdb-mode` commands, such as
+renumbering, selections, tidy operations, and occupancy/B-factor edits.
+Prefer native commands for interactive edits in one buffer; use
+pdb-tools for bulk filters, reports, conversions, and multi-file
+operations.
+
 ## Customization
 
 Faces can be customized directly, for example:

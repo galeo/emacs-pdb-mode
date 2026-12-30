@@ -101,6 +101,10 @@ undo 都可正常使用。该模式还支持可选的外部 `pdb-tools` 集成�
 仅调用外部可执行文件，不重新分发 `pdb-tools` 源码；`pdb-tools` 本身使用
 Apache-2.0 许可证。
 
+部分 pdb-tools 操作与原生命令重叠（重编号、选择、tidy、占有率/B 因子
+编辑）。单 buffer 交互编辑优先使用 `pdb-mode` 原生命令；批量筛选、报告、
+转换和多文件操作用 pdb-tools。
+
 ## 自定义
 
 可直接设置 face，例如：
