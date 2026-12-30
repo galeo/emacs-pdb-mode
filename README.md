@@ -1,70 +1,155 @@
-emacs-pdb
-=========
+# emacs-pdb-mode
 
-pdb-mode is a GNU Emacs major mode for editing Protein Data Bank (PDB)
-formatted files. It requires GNU Emacs 28.1 or newer.
+`pdb-mode` is a GNU Emacs major mode for editing Protein Data Bank (PDB)
+formatted coordinate files in place.  It works directly on buffer text,
+so selection, marks, and Emacs undo remain available.  The mode also
+supports optional integration with the external `pdb-tools` suite and
+with external viewers such as PyMOL/Rasmol.
 
-Read more on implemented functions https://crystal.scb.uwa.edu.au/charlie/software/pdb-mode/
+- Requires GNU Emacs 28.1 or newer.
+- Chinese documentation: [README.zh-CN.md](README.zh-CN.md)
 
-(@mmagnus: I'm not an author of this code, I just updated it slightly, fixed it in 2020, all credits go to Charlie Bond & David Love, I asked Charles S. Bond if I can share it and he was OK with that ;-)
+Original project page:
+<https://crystal.scb.uwa.edu.au/charlie/software/pdb-mode/>
 
-## emacs-pdb-mode & rna-tools
+## Features
 
-rna-tools can be used side-by-side https://github.com/mmagnus/emacs-pdb-mode to edit files structural files in the PDB format.
+- Select current chain/residue or a chain/residue zone and navigate
+  between residues and chains.
+- Edit PDB fields: atom name, alternate conformation, residue type,
+  chain ID, SEGID, residue number, occupancy, and B-factor.
+- Mutate a residue while preserving the N/CA/C/O frame, and renumber
+  atoms or water residues.
+- Transform coordinates: translate orthogonal/fractional vectors,
+  scale coordinates or B-factors, rotate by a 3x3 matrix or Euler
+  triplet, and convert between fractional and orthogonal coordinates
+  using CRYST1 unit-cell data.
+- Tidy records: remove non-protein atoms, hydrogens, HETATM, or
+  non-coordinate records; keep C-alpha atoms only; convert ATOM/HETATM;
+  convert to poly-ALA/GLY; add an END record.
+- Create amino-acid and DNA-base templates, and download PDB entries
+  from RCSB over HTTPS.
+- Optional `pdb-tools` transient menu (`C-c C-p`) covering
+  renumbering, selection/deletion, tidy/sort, reports, downloads,
+  conversion, splitting, and multi-file operations.
+- Optional `pdb-view` command for displaying selected atoms in
+  PyMOL/Rasmol.
+- Font-lock highlighting with lazy JIT fontification; the chunk size
+  is customizable via `pdb-font-lock-chunk-size`.
 
-http://rna-tools.readthedocs.io/en/latest/emacs.html
+## Installation
 
-## Install
-My installation config:
+```elisp
+(add-to-list 'load-path "~/.emacs.d/plugins/pdb-mode")
+(autoload 'pdb-mode "pdb-mode" nil t)
+(add-to-list 'auto-mode-alist '("\\.pdb\\'" . pdb-mode))
+(setq pdb-rasmol-name "/usr/bin/pymol")
+```
 
-      ;; pdb-mode.el
-      (add-to-list 'load-path "~/.emacs.d/plugins/pdb-mode")
-      (autoload 'pdb-mode "pdb-mode" nil t)
-      (setq pdb-rasmol-name "/usr/bin/pymol")
-      (add-to-list 'auto-mode-alist '("\\.pdb\\'" . pdb-mode))
+`pdb-rasmol-name` may point to `pymol` or `rasmol`; if the executable
+is available in `exec-path`, a bare command name is sufficient.
+`pdb-new-pdb` downloads from `https://files.rcsb.org/` and requires
+network access and a four-character alphanumeric PDB ID.
+
+## Key bindings
+
+| Key | Command |
+|---|---|
+| `M-n` | Next residue |
+| `M-p` | Previous residue |
+| `C-M-n` | Next chain |
+| `C-M-p` | Previous chain |
+| `C-<down-mouse-2>` | Select clicked residue |
+| `C-M-<down-mouse-2>` | Select clicked chain |
+| `C-c C-p` | Open the `pdb-tools` transient menu |
+| `TAB` / `C-TAB` | Move to the next PDB tab stop |
+
+The `PDB` menu exposes the same commands under `Select`, `Navigate`,
+`Change Values`, `Increment Values`, `Renumber`, `Tidy Up`, `New`,
+and `Miscellaneous`.
 
 ## Optional pdb-tools integration
 
-Install the external `pdb-tools` command-line suite separately:
+Install the external `pdb-tools` command-line suite separately, for
+example with `pip install pdb-tools`.  By default the integration
+searches `exec-path` and common Conda environment `bin` directories.
+Set an explicit directory when needed:
 
-    pip install pdb-tools
+```elisp
+(setq pdb-tools-directory "/path/to/bin")
+```
 
-Then set `pdb-tools-directory` if the executables are not found
-automatically:
+Inside a PDB buffer, `C-c C-p` or `M-x pdb-tools` opens a transient
+menu with these groups:
 
-    (setq pdb-tools-directory "/path/to/bin")
+- **Renumber / Rename**: `pdb_reres`, `pdb_reatom`, `pdb_shiftres`,
+  chains, segments, occupancies, B-factors, element assignment,
+  insertion codes, and unique HETATM names.
+- **Select / Delete**: chains, residue ranges, atom/residue names,
+  elements, HETATM records, alternate locations, models, and segments.
+- **Tidy / Sort / Report**: `pdb_tidy`, `pdb_sort`, `pdb_keepcoord`,
+  `pdb_validate`, `pdb_wc`, `pdb_gap`, and `pdb_tofasta`.
+- **Multi-file / Output**: `pdb_merge`, `pdb_intersect`,
+  `pdb_mkensemble`, `pdb_splitchain`, `pdb_splitmodel`,
+  `pdb_splitseg`, `pdb_tocif`, `pdb_fromcif`, `pdb_fetch`, and
+  `pdb_head`.
 
-Inside a PDB buffer, `C-c C-p` or `M-x pdb-tools` opens a transient menu.
-Editing commands apply to the active region, or to the whole buffer when no
-region is active. Report commands display their output in a separate
-`*pdb-tools: ...*` buffer. The integration invokes external executables and
-does not redistribute pdb-tools source code.
+Editing commands apply to the active region, or to the whole buffer
+when no region is active.  Report commands display output in a
+`*pdb-tools: ...*` buffer.  Multi-file actions prompt for a second
+file and replace the current region/buffer with the result; split
+actions prompt for an output directory and write files there.  The
+integration invokes external executables and does not redistribute
+`pdb-tools` source code.  `pdb-tools` itself is licensed Apache-2.0.
 
-Multi-file actions (`merge`, `intersect`, `mkensemble`) prompt for a second
-PDB file and replace the active region/buffer with the combined result.
-Split actions (`splitchain`, `splitmodel`, `splitseg`) prompt for an output
-directory and write files there. `tocif` displays mmCIF output, `fromcif`
-opens converted PDB in `pdb-mode`, `fetch` downloads via pdb-tools, and
-`head` keeps the first N coordinate records.
+## Customization
 
-## How to customize the colors?
-You can play around with:
+Faces can be customized directly, for example:
 
-    (make-face 'pdb-key1-face)
-    (set-face-background 'pdb-key1-face "dim gray")
-    (make-face 'pdb-comment-face)
-    (set-face-foreground 'pdb-comment-face "dark gray")
+```elisp
+(set-face-attribute 'pdb-key1-face nil :background "dim gray")
+(set-face-attribute 'pdb-comment-face nil
+                    :foreground "dark gray")
+```
 
-.. a full list of Emacs color you can get by typing `M-x list-colors-display`.
+Use `M-x list-colors-display` to inspect available color names.
+`pdb-font-lock-chunk-size` controls the lazy fontification chunk size
+(default 1500 characters).
+
+## Screenshots
 
 Select a residue:
 
-![screenshot](doc/screenshota.png)
+![Select a residue](doc/screenshota.png)
 
-.. change Chain ID:
+Change chain ID:
 
-![screenshot](doc/screenshotc.png)
+![Change chain ID](doc/screenshotc.png)
 
-Send a part of the PDB file directly to PyMOL:
+Send part of a PDB file directly to PyMOL:
 
-![screenshot](doc/screenshotb.png)
+![Send to PyMOL](doc/screenshotb.png)
+
+## Limitations
+
+- The mode edits PDB format text; mmCIF editing is not implemented.
+  `pdb_tocif` and `pdb_fromcif` provide optional conversions through
+  the external pdb-tools suite.
+- `pdb-view` needs an external PyMOL/Rasmol executable and opens a
+  process buffer named `*RASMOL*`.
+- Network download errors are reported in the Emacs message area; the
+  PDB downloader expects RCSB to return an HTTP 2xx response.
+- pdb-tools integration is optional and relies on separately installed
+  executables.
+
+## Credits and license
+
+The original pdb-mode was written by Charlie Bond and David Love.
+The current fork includes refactoring and additions contributed by
+later maintainers, including Yuwei Tian.  This file is distributed
+under the GNU General Public License, version 2 or later; see
+`LICENSE` for details.
+
+The upstream fork can be used alongside `rna-tools`; see
+<https://github.com/mmagnus/emacs-pdb-mode> and
+<http://rna-tools.readthedocs.io/en/latest/emacs.html>.
