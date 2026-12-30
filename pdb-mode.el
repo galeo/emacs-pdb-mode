@@ -1377,13 +1377,22 @@ Replaces residue with new one and r/t's onto N-CA-C."
                             (elt otrue 2)))))))))
 
 (defun pdb--valid-cell-p (cell)
-  "Return non-nil if CELL has positive lengths and valid angles."
+  "Return non-nil if CELL describes a valid unit cell."
   (and (> (nth 0 cell) 0)
        (> (nth 1 cell) 0)
        (> (nth 2 cell) 0)
        (> (nth 3 cell) 0) (< (nth 3 cell) 180)
        (> (nth 4 cell) 0) (< (nth 4 cell) 180)
-       (> (nth 5 cell) 0) (< (nth 5 cell) 180)))
+       (> (nth 5 cell) 0) (< (nth 5 cell) 180)
+       (let* ((radians (/ (asin 1) 90))
+              (cos-a (cos (* radians (nth 3 cell))))
+              (cos-b (cos (* radians (nth 4 cell))))
+              (cos-g (cos (* radians (nth 5 cell)))))
+         (> (- (+ 1.0 (* 2.0 cos-a cos-b cos-g))
+               (+ (* cos-a cos-a)
+                  (* cos-b cos-b)
+                  (* cos-g cos-g)))
+            1.0e-9))))
 
 (defun pdb-data-cell (pdb-test-string)
   "Define unit cell."
