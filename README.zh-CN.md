@@ -41,6 +41,22 @@ undo 都可正常使用。该模式还支持可选的外部 `pdb-tools` 集成�
 `exec-path` 中，直接写命令名即可。`pdb-new-pdb` 从
 `https://files.rcsb.org/` 下载，需要网络访问和四位字母数字组成的 PDB ID。
 
+### 使用 `use-package`
+
+```elisp
+(use-package pdb-mode
+  :load-path "~/.emacs.d/plugins/pdb-mode"
+  :mode "\\.pdb\\'"
+  :config
+  (setq pdb-rasmol-name "/usr/bin/pymol")
+  ;; 可选：pdb-tools 无法自动找到时显式指定。
+  (setq pdb-tools-directory "/path/to/pdb-tools/bin"))
+```
+
+该配置会把 `.pdb` 文件关联到 `pdb-mode`，并延迟到打开 PDB 文件或使用
+`PDB` 菜单时才加载。`pdb-tools` 仍会在首次执行 `C-c C-p` 或
+`M-x pdb-tools` 时按需加载。
+
 ## 快捷键
 
 | 按键 | 命令 |

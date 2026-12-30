@@ -51,6 +51,22 @@ is available in `exec-path`, a bare command name is sufficient.
 `pdb-new-pdb` downloads from `https://files.rcsb.org/` and requires
 network access and a four-character alphanumeric PDB ID.
 
+### Using `use-package`
+
+```elisp
+(use-package pdb-mode
+  :load-path "~/.emacs.d/plugins/pdb-mode"
+  :mode "\\.pdb\\'"
+  :config
+  (setq pdb-rasmol-name "/usr/bin/pymol")
+  ;; Optional: set when pdb-tools is not found automatically.
+  (setq pdb-tools-directory "/path/to/pdb-tools/bin"))
+```
+
+This registers `pdb-mode` for `.pdb` files and defers loading until a
+PDB file or the `PDB` menu is used.  `pdb-tools` is still loaded lazily
+when `C-c C-p` or `M-x pdb-tools` is first invoked.
+
 ## Key bindings
 
 | Key | Command |
