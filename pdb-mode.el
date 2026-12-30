@@ -131,14 +131,6 @@
 A bare command name is sufficient if `pymol' is in `exec-path'.
 Paths containing spaces are passed directly; do not shell-quote them.")
 
-(defvar pdb-amino-lookup nil
-  "Lookup table to convert single-letter to three-letter amino acid codes")
-
-(defvar pdb-record-lookup nil
-  "Lookup table to access side-chain PDB coordinates.
-For amino acids from their three-letter code.")
-
-
 ;; Setup unit cell data - used for fractional coordinates
 (defvar-local pdb-cell-local (make-list 6 0))
 (defvar-local pdb-spacegroup-local "")
@@ -170,7 +162,8 @@ For amino acids from their three-letter code.")
     ("dA" . "A  ")
     ("dG" . "G  ")
     ("dT" . "T  ")
-    ("dC" . "C  ")))
+    ("dC" . "C  "))
+  "Lookup table to convert single-letter to three-letter amino acid codes.")
 
 (defconst pdb-record-lookup
   '(("ALA" .
@@ -335,7 +328,9 @@ ATOM      8  O2  U   A   1       0.390   2.698   0.235  1.00 20.00
 ATOM      9  N3  U   A   1       0.505   2.629   2.502  1.00 20.00
 ATOM     11  C4  U   A   1       0.497   1.990   3.725  1.00 20.00
 ATOM     12  O4  U   A   1       0.629   2.653   4.755  1.00 20.00
-ATOM     13  C5  U   A   1       0.329   0.571   3.657  1.00 20.00\n")))
+ATOM     13  C5  U   A   1       0.329   0.571   3.657  1.00 20.00\n"))
+  "Lookup table to access side-chain PDB coordinates.
+For amino acids from their three-letter code.")
 
 
 ;; Set up font lock
