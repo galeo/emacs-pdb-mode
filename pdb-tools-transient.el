@@ -68,6 +68,16 @@ and sorted Conda environment `bin' directories."
   "Return a pdb-tools command-line option for VALUE."
   (concat "-" value))
 
+(defun pdb-tools--short-error (text)
+  "Return a shortened single-line error message from TEXT."
+  (let ((trimmed (string-trim text)))
+    (if (equal trimmed "")
+        ""
+      (let ((line (car (split-string trimmed "\n" t))))
+        (if (> (length line) 200)
+            (concat (substring line 0 200) "...")
+          line)))))
+
 (defun pdb-tools--run (script args &optional report outdir)
   "Run pdb-tools SCRIPT with ARGS.
 On the active region or whole buffer unless OUTDIR is non-nil.
@@ -124,7 +134,7 @@ unchanged.  Return the process exit status."
                   (pdb--activate-region))
                 (message "pdb-tools %s: done" script))
                (t
-                (let ((err (and stderr (string-trim stderr))))
+                (let ((err (and stderr (pdb-tools--short-error stderr))))
                   (if (and err (not (equal err "")))
                       (user-error
                        "ERROR[PDB]: pdb-tools %s failed: %s" script err)
@@ -349,8 +359,10 @@ When STRICT is non-nil, pass -strict to avoid adding TER records."
 (defun pdb-tools-validate ()
   "Validate PDB lines with `pdb_validate' and display the report."
   (interactive)
-  (pdb-tools--run "pdb_validate" nil t)
-  (message "pdb-tools validate finished"))
+  (let ((status (pdb-tools--run "pdb_validate" nil t)))
+    (if (and (integerp status) (zerop status))
+        (message "pdb-tools validate: OK")
+      (message "pdb-tools validate: errors found; see report buffer"))))
 
 (defun pdb-tools-wc ()
   "Display a summary with `pdb_wc'."
