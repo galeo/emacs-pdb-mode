@@ -129,7 +129,7 @@
   "Executable name or full path to PyMOL.
 
 A bare command name is sufficient if `pymol' is in `exec-path'.
-For a path containing spaces, include the necessary quotes.")
+Paths containing spaces are passed directly; do not shell-quote them.")
 
 (defvar pdb-amino-lookup nil
   "Lookup table to convert single-letter to three-letter amino acid codes")
@@ -1783,22 +1783,22 @@ Replaces residue with new one and r/t's onto N-CA-C."
   (let ((procname)
         (bufname "*PYMOL*")
         (temp-file (make-temp-file "pdb-pymol-" nil ".pdb")))
-    (write-region pdb-start-user-region
-                  pdb-end-user-region
-                  temp-file)
-    (shell-command
-     (concat pdb-pymol-executable " "
-             (shell-quote-argument temp-file) " &")
-     bufname)
-    (setq procname (get-buffer-process bufname))
-    (unless procname
-      (delete-file temp-file)
-      (user-error "ERROR[PDB]: Could not start %s" pdb-pymol-executable))
-    (process-put procname 'pdb-view-temp-file temp-file)
-    (other-window 1 nil)
-    (shrink-window (- (window-height) 4))
-    (set-process-sentinel procname #'pdb-view-sentinel)
-    (goto-char (point-max))))
+    (unwind-protect
+        (progn
+          (write-region pdb-start-user-region
+                        pdb-end-user-region
+                        temp-file)
+          (setq procname
+                (start-process "PYMOL" bufname
+                               pdb-pymol-executable temp-file))
+          (process-put procname 'pdb-view-temp-file temp-file)
+          (set-process-sentinel procname #'pdb-view-sentinel)
+          (other-window 1 nil)
+          (shrink-window (- (window-height) 4))
+          (goto-char (point-max)))
+      (unless procname
+        (when (file-exists-p temp-file)
+          (delete-file temp-file))))))
 
 ;; Process sentinels
 (defun pdb-view-sentinel (process string)
