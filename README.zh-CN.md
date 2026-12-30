@@ -2,8 +2,8 @@
 
 `pdb-mode` 是一个 GNU Emacs 主模式（major mode），用于原地编辑 Protein Data
 Bank（PDB）格式的坐标文件。它直接操作 buffer 文本，因此选区、mark 和 Emacs
-undo 都可正常使用。该模式还支持可选的外部 `pdb-tools` 集成以及 PyMOL/Rasmol
-等外部查看器。
+undo 都可正常使用。该模式还支持可选的外部 `pdb-tools` 集成以及 PyMOL
+外部查看器。
 
 - 需要 GNU Emacs 28.1 或更高版本。
 - English documentation: [README.md](README.md)
@@ -24,7 +24,7 @@ undo 都可正常使用。该模式还支持可选的外部 `pdb-tools` 集成�
 - 创建氨基酸和 DNA 碱基模板，并从 RCSB 通过 HTTPS 下载 PDB 条目。
 - 可选的 `pdb-tools` transient 菜单（`C-c C-p`），覆盖重编号、选择/删除、
   tidy/sort、报告、下载、转换、拆分以及多文件操作。
-- 可选的 `pdb-view` 命令，将选中原子发送到 PyMOL/Rasmol 查看。
+- 可选的 `pdb-view` 命令，将选中原子发送到 PyMOL 查看。
 - 字体高亮使用 lazy JIT fontification；chunk 大小可通过
   `pdb-font-lock-chunk-size` 自定义。
 
@@ -34,11 +34,11 @@ undo 都可正常使用。该模式还支持可选的外部 `pdb-tools` 集成�
 (add-to-list 'load-path "~/.emacs.d/plugins/pdb-mode")
 (autoload 'pdb-mode "pdb-mode" nil t)
 (add-to-list 'auto-mode-alist '("\\.pdb\\'" . pdb-mode))
-(setq pdb-rasmol-name "/usr/bin/pymol")
+(setq pdb-pymol-name "/usr/bin/pymol")
 ```
 
-`pdb-rasmol-name` 可指向 `pymol` 或 `rasmol`；如果可执行文件已在
-`exec-path` 中，直接写命令名即可。`pdb-new-pdb` 从
+`pdb-pymol-name` 可以是命令名或 PyMOL 可执行文件的完整路径；如果
+`pymol` 已在 `exec-path` 中，直接写命令名即可。`pdb-new-pdb` 从
 `https://files.rcsb.org/` 下载，需要网络访问和四位字母数字组成的 PDB ID。
 
 ### 使用 `use-package`
@@ -48,7 +48,7 @@ undo 都可正常使用。该模式还支持可选的外部 `pdb-tools` 集成�
   :load-path "~/.emacs.d/plugins/pdb-mode"
   :mode "\\.pdb\\'"
   :config
-  (setq pdb-rasmol-name "/usr/bin/pymol")
+  (setq pdb-pymol-name "/usr/bin/pymol")
   ;; 可选：pdb-tools 无法自动找到时显式指定。
   (setq pdb-tools-directory "/path/to/pdb-tools/bin"))
 ```
@@ -119,7 +119,7 @@ Apache-2.0 许可证。
 
 - 本模式编辑 PDB 格式文本，不实现 mmCIF 编辑；`pdb_tocif` 和
   `pdb_fromcif` 可通过外部 pdb-tools 进行可选转换。
-- `pdb-view` 需要外部 PyMOL/Rasmol 可执行文件，并创建名为 `*RASMOL*`
+- `pdb-view` 需要外部 PyMOL 可执行文件，并创建名为 `*PYMOL*`
   的进程 buffer。
 - 网络下载错误显示在 Emacs message area；PDB 下载器期待 RCSB 返回 HTTP 2xx
   响应。

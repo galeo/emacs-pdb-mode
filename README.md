@@ -4,7 +4,7 @@
 formatted coordinate files in place.  It works directly on buffer text,
 so selection, marks, and Emacs undo remain available.  The mode also
 supports optional integration with the external `pdb-tools` suite and
-with external viewers such as PyMOL/Rasmol.
+with the external PyMOL viewer.
 
 - Requires GNU Emacs 28.1 or newer.
 - Chinese documentation: [README.zh-CN.md](README.zh-CN.md)
@@ -33,7 +33,7 @@ Original project page:
   renumbering, selection/deletion, tidy/sort, reports, downloads,
   conversion, splitting, and multi-file operations.
 - Optional `pdb-view` command for displaying selected atoms in
-  PyMOL/Rasmol.
+  PyMOL.
 - Font-lock highlighting with lazy JIT fontification; the chunk size
   is customizable via `pdb-font-lock-chunk-size`.
 
@@ -43,11 +43,11 @@ Original project page:
 (add-to-list 'load-path "~/.emacs.d/plugins/pdb-mode")
 (autoload 'pdb-mode "pdb-mode" nil t)
 (add-to-list 'auto-mode-alist '("\\.pdb\\'" . pdb-mode))
-(setq pdb-rasmol-name "/usr/bin/pymol")
+(setq pdb-pymol-name "/usr/bin/pymol")
 ```
 
-`pdb-rasmol-name` may point to `pymol` or `rasmol`; if the executable
-is available in `exec-path`, a bare command name is sufficient.
+`pdb-pymol-name` may be a bare command name or a full path to PyMOL.
+A bare `pymol` command is sufficient when it is in `exec-path`.
 `pdb-new-pdb` downloads from `https://files.rcsb.org/` and requires
 network access and a four-character alphanumeric PDB ID.
 
@@ -58,7 +58,7 @@ network access and a four-character alphanumeric PDB ID.
   :load-path "~/.emacs.d/plugins/pdb-mode"
   :mode "\\.pdb\\'"
   :config
-  (setq pdb-rasmol-name "/usr/bin/pymol")
+  (setq pdb-pymol-name "/usr/bin/pymol")
   ;; Optional: set when pdb-tools is not found automatically.
   (setq pdb-tools-directory "/path/to/pdb-tools/bin"))
 ```
@@ -137,8 +137,8 @@ Use `M-x list-colors-display` to inspect available color names.
 - The mode edits PDB format text; mmCIF editing is not implemented.
   `pdb_tocif` and `pdb_fromcif` provide optional conversions through
   the external pdb-tools suite.
-- `pdb-view` needs an external PyMOL/Rasmol executable and opens a
-  process buffer named `*RASMOL*`.
+- `pdb-view` needs an external PyMOL executable and opens a
+  process buffer named `*PYMOL*`.
 - Network download errors are reported in the Emacs message area; the
   PDB downloader expects RCSB to return an HTTP 2xx response.
 - pdb-tools integration is optional and relies on separately installed

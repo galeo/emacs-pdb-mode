@@ -38,7 +38,7 @@
 ;; add it to the site-start.el) and visit a pdb file.
 ;;
 ;; (load-file "/{path-to}/pdb-mode.el")
-;; ;; Need (setq pdb-rasmol-name "\"c:/Program Files/Rasmol/rw32b2a.exe\"")
+;; ;; Need (setq pdb-pymol-name "\"c:/Program Files/PyMOL/PyMOL.exe\"")
 ;; ;; or something similar for windows
 ;; (add-to-list 'auto-mode-alist '("\\.pdb\\'" . pdb-mode))
 ;;
@@ -116,7 +116,7 @@
      ["DNA base(s)"           pdb-new-dnaseq t]
      ["PDB entry"           pdb-new-pdb t])
     ("Miscellaneous"
-     ["  Open in PYMOL"     pdb-view  t]
+     ["  Open in PyMOL"     pdb-view  t]
      ["  pdb-tools ..."    pdb-tools t]
      ["  Toggle Fontification"
       (font-lock-mode)
@@ -126,12 +126,11 @@
 ;; initialize some variables
 (defvar-local pdb-start-user-region nil)
 (defvar-local pdb-end-user-region nil)
-(defvar pdb-rasmol-name "rasmol"
-  "Full path to rasmol executable.
+(defvar pdb-pymol-name "pymol"
+  "Executable name or full path to PyMOL.
 
-(only necessary if typing rasmol in a shell doesn't work.
-In Windows \(setq pdb-rasmol-name \"c:/Program Files/Rasmol/rw32b2a.exe\"\)
-or something similar to .emacs for windows")
+A bare command name is sufficient if `pymol' is in `exec-path'.
+For a Windows path containing spaces, include the necessary quotes.")
 
 (defvar pdb-amino-lookup nil
   "Lookup table to convert single-letter to three-letter amino acid codes")
@@ -139,13 +138,6 @@ or something similar to .emacs for windows")
 (defvar pdb-record-lookup nil
   "Lookup table to access side-chain PDB coordinates.
 For amino acids from their three-letter code.")
-
-
-;; Default binding for pdb-rasmol-name
-;; Need to add (setq pdb-rasmol-name "\"c:/Program Files/Rasmol/rw32b2a.exe\"")
-;; or something similar to .emacs for windows
-(unless (boundp 'pdb-rasmol-name)
-  (setq pdb-rasmol-name "pymol"))
 
 
 ;; Setup unit cell data - used for fractional coordinates
@@ -1779,10 +1771,10 @@ Replaces residue with new one and r/t's onto N-CA-C."
           (delete-process tcp-connection))))))
 
 (defun pdb-view  (b e)
-  "Display selected atoms in rasmol."
+  "Display selected atoms in PyMOL."
   (interactive "r" )
-  (let ((procname (get-buffer-process "*RASMOL*")))
-    ;; Terminate previous Rasmol buffer, process etc
+  (let ((procname (get-buffer-process "*PYMOL*")))
+    ;; Terminate previous PyMOL buffer, process etc
     (if procname
         (progn
           (set-process-sentinel procname nil)
@@ -1790,19 +1782,19 @@ Replaces residue with new one and r/t's onto N-CA-C."
   (pdb-sub-defineregion b e)
   (pdb-sub-markregion)
   (let ((procname)
-        (bufname "*RASMOL*")
-        (temp-file (make-temp-file "pdb-rasmol-" nil ".pdb")))
+        (bufname "*PYMOL*")
+        (temp-file (make-temp-file "pdb-pymol-" nil ".pdb")))
     (write-region pdb-start-user-region
                   pdb-end-user-region
                   temp-file)
     (shell-command
-     (concat pdb-rasmol-name " "
+     (concat pdb-pymol-name " "
              (shell-quote-argument temp-file) " &")
      bufname)
     (setq procname (get-buffer-process bufname))
     (unless procname
       (delete-file temp-file)
-      (user-error "ERROR[PDB]: Could not start %s" pdb-rasmol-name))
+      (user-error "ERROR[PDB]: Could not start %s" pdb-pymol-name))
     (process-put procname 'pdb-view-temp-file temp-file)
     (other-window 1 nil)
     (shrink-window (- (window-height) 4))
@@ -1819,7 +1811,7 @@ Replaces residue with new one and r/t's onto N-CA-C."
     (when (buffer-live-p buffer)
       (delete-windows-on buffer)
       (kill-buffer buffer)))
-  (message (concat "RASMOL session " string)))
+  (message (concat "PyMOL session " string)))
 
 
 (defun pdb-ebi-sentinel (process _event)
