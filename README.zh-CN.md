@@ -34,6 +34,10 @@ undo 都可正常使用。该模式还支持可选的外部 `pdb-tools` 集成�
   ATOM/HETATM 记录；`pdb-validate-file` 在独立 buffer 中列出问题。
 - 分段折叠（`pdb-fold-toggle`、`pdb-fold-all`、`pdb-unfold-all`）
   与 Imenu 索引：header、model、chain、residue、helix 和 sheet。
+- 插入 PDB 记录模板（`pdb-insert-template`、`C-c C-i`）：HEADER、
+  TITLE、COMPND、SOURCE、ATOM、HETATM、MODEL/ENDMDL、HELIX、SHEET、
+  SSBOND、CRYST1、CONECT、TER、END 和 REMARK；插入后选中第一个可编辑
+  字段。
 
 ## 安装
 
@@ -77,6 +81,7 @@ undo 都可正常使用。该模式还支持可选的外部 `pdb-tools` 集成�
 | `C-c C-p` | 打开 `pdb-tools` transient 菜单 |
 | `C-c C-f` | 折叠/展开光标处的 PDB 分段 |
 | `C-c C-v` | 校验当前 PDB buffer |
+| `C-c C-i` | 插入 PDB 记录模板 |
 | `TAB` / `C-TAB` | 跳到下一个 PDB tab stop |
 
 `PDB` 菜单在 `Select`、`Navigate`、`Change Values`、`Increment Values`、

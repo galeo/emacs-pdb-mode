@@ -62,6 +62,7 @@
   "C-c C-p" #'pdb-tools
   "C-c C-f" #'pdb-fold-toggle
   "C-c C-v" #'pdb-validate-file
+  "C-c C-i" #'pdb-insert-template
   "C-M-n" #'pdb-forward-chain
   "C-M-p" #'pdb-back-chain)
 
@@ -116,6 +117,22 @@
      ["amino acid(s)"            pdb-new-sequence t]
      ["DNA base(s)"           pdb-new-dnaseq t]
      ["PDB entry"           pdb-new-pdb t])
+    ("Insert Record"
+     ["Header" (pdb-insert-template "header") t]
+     ["Title" (pdb-insert-template "title") t]
+     ["Compound" (pdb-insert-template "compnd") t]
+     ["Source" (pdb-insert-template "source") t]
+     ["ATOM" (pdb-insert-template "atom") t]
+     ["HETATM" (pdb-insert-template "hetatm") t]
+     ["MODEL/ENDMDL" (pdb-insert-template "model") t]
+     ["HELIX" (pdb-insert-template "helix") t]
+     ["SHEET" (pdb-insert-template "sheet") t]
+     ["SSBOND" (pdb-insert-template "ssbond") t]
+     ["CRYST1" (pdb-insert-template "cryst1") t]
+     ["CONECT" (pdb-insert-template "conect") t]
+     ["TER" (pdb-insert-template "ter") t]
+     ["END" (pdb-insert-template "end") t]
+     ["REMARK" (pdb-insert-template "remark") t])
     ("Miscellaneous"
      ["  Open in PyMOL"     pdb-view  t]
      ["  pdb-tools ..."    pdb-tools t]
@@ -846,6 +863,131 @@ For amino acids from their three-letter code.")
     ("\\([-+]?[0-9]*\\.?[0-9]+\\)"
      (1 'pdb-number-face)))
   "Font-lock keywords for `pdb-mode'.")
+
+
+(defconst pdb--record-templates
+  `(("Header Record" "header" "PDB header record"
+     ,(concat "HEADER    ${1:CLASSIFICATION}           "
+             "${2:DEPOSITION-DATE}   ${3:ID-CODE}"))
+    ("Title Record" "title" "PDB title record"
+     "TITLE     ${1:TITLE OF THE EXPERIMENT}")
+    ("Compound Record" "compnd" "PDB compound record"
+     ,(concat "COMPND    MOL_ID: ${1:1};\n"
+             "COMPND   2 MOLECULE: ${2:MOLECULE NAME};\n"
+             "COMPND   3 CHAIN: ${3:A};\n"
+             "COMPND   4 SYNONYM: ${4:SYNONYM};"))
+    ("Source Record" "source" "PDB source record"
+     ,(concat "SOURCE    MOL_ID: ${1:1};\n"
+             "SOURCE   2 ORGANISM_SCIENTIFIC: ${2:ORGANISM NAME};\n"
+             "SOURCE   3 ORGANISM_TAXID: ${3:TAXID};"))
+    ("Atom Record" "atom" "PDB atom record"
+     ,(concat "ATOM  ${1:    1}  ${2:N  } ${3:ALA} "
+             "${4:A}${5:   1}    ${6:   20.154} "
+             "${7:   1.615} ${8:  12.321}  ${9:1.00} "
+             "${10:11.91}           ${11:N  }"))
+    ("HetAtom Record" "hetatm" "PDB hetatm record"
+     ,(concat "HETATM${1:    1}  ${2:O  } ${3:HOH} "
+             "${4:A}${5:   1}    ${6:   22.140} "
+             "${7:   2.615} ${8:  13.221}  ${9:1.00} "
+             "${10:10.00}           ${11:O  }"))
+    ("Model Record" "model" "PDB model record with ENDMDL"
+     ,(concat "MODEL        ${1:1}\n"
+             "${2:// ATOM records go here}\n"
+             "ENDMDL"))
+    ("Helix Record" "helix" "PDB helix record"
+     ,(concat "HELIX  ${1:  1} ${2:  1} ${3:GLY} ${4:A} "
+             "${5:  86}  ${6:GLY} ${7:A} ${8:  94}  "
+             "${9:1}                   ${10:9}"))
+    ("Sheet Record" "sheet" "PDB sheet record"
+     ,(concat "SHEET  ${1:  1} ${2:A1} ${3:5} ${4:THR} "
+             "${5:A}${6:107}  ${7:ARG} ${8:A}${9:110}  ${10:0}"))
+    ("SSBOND Record" "ssbond" "PDB disulfide bond record"
+     ,(concat "SSBOND ${1:  1} ${2:CYS} ${3:A} ${4:  65}    "
+             "${5:CYS} ${6:A} ${7:  72}                          "
+             "${8:1555}   ${9:1555}  ${10:2.03}"))
+    ("Crystal Record" "cryst1" "PDB crystal record"
+     ,(concat "CRYST1${1:   50.240}${2:   58.150}"
+             "${3:   61.610}${4:  90.00}${5:  90.00}"
+             "${6:  90.00} ${7:P 21 21 21}${8:    4}"))
+    ("Connect Record" "conect" "PDB connectivity record"
+     "CONECT${1:    1}${2:    2}${3:    5}")
+    ("TER Record" "ter" "PDB chain terminator record"
+     "TER   ${1:  485}      ${2:GLY} ${3:A}${4:  77}")
+    ("END Record" "end" "PDB end record"
+     "END")
+    ("Remark Record" "remark" "PDB remark record"
+     "REMARK ${1:  1} ${2:REFERENCE 1}"))
+  "PDB record templates from the GROMACS Helper extension.")
+
+(defun pdb--render-template (template)
+  "Render TEMPLATE, replacing ${N:default} fields with their defaults.
+Return (TEXT FIRST-FIELD-BEG FIRST-FIELD-END); bounds are offsets
+into TEXT."
+  (let ((start 0)
+        (out "")
+        (first-beg nil)
+        (first-end nil))
+    (while (string-match "\\${\\([0-9]+\\):\\([^}]*\\)}" template start)
+      (let ((default (match-string 2 template)))
+        (setq out (concat out
+                         (substring template start
+                                    (match-beginning 0))))
+        (when (null first-beg)
+          (setq first-beg (length out)
+                first-end (+ (length out) (length default))))
+        (setq out (concat out default)
+              start (match-end 0))))
+    (list (concat out (substring template start)) first-beg first-end)))
+
+(defun pdb--template-entry (key)
+  "Return the PDB template entry matching name or prefix KEY."
+  (let (found)
+    (dolist (entry pdb--record-templates)
+      (when (or (equal (nth 0 entry) key)
+                (equal (nth 1 entry) key))
+        (setq found entry)))
+    (unless found
+      (user-error "Unknown PDB template: %s" key))
+    found))
+
+(defun pdb--template-label (entry)
+  "Return the completing-read label for template ENTRY."
+  (format "%-10s %s" (nth 1 entry) (nth 2 entry)))
+
+(defun pdb--read-template-name ()
+  "Read a PDB template prefix using minibuffer completion."
+  (let* ((entries pdb--record-templates)
+         (candidates (mapcar #'pdb--template-label entries))
+         (choice (completing-read "PDB template: " candidates))
+         (prefix nil))
+    (dolist (entry entries)
+      (when (equal (pdb--template-label entry) choice)
+        (setq prefix (nth 1 entry))))
+    (or prefix (user-error "Unknown PDB template: %s" choice))))
+
+(defun pdb-insert-template (&optional template)
+  "Insert a PDB record TEMPLATE and select its first editable field.
+TEMPLATE may be a template name or prefix from `pdb--record-templates'."
+  (interactive (list (pdb--read-template-name)))
+  (let* ((entry (pdb--template-entry template))
+         (body (nth 3 entry))
+         (rendered (pdb--render-template body))
+         (text (nth 0 rendered))
+         (first-beg (nth 1 rendered))
+         (first-end (nth 2 rendered)))
+    (unless (bolp)
+      (insert "\n"))
+    (let ((base (point)))
+      (insert text)
+      (if first-beg
+          (progn
+            (goto-char (+ base first-beg))
+            (when first-end
+              (set-mark (+ base first-end))
+              (activate-mark)))
+        (goto-char (+ base (length text))))
+      (message "Inserted PDB template: %s" (nth 1 entry)))))
+
 
 (defun pdb--folding-ranges ()
   "Return foldable ranges as (START . END) 1-based line numbers."

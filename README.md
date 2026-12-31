@@ -46,6 +46,10 @@ Original project page:
 - Section folding (`pdb-fold-toggle`, `pdb-fold-all`,
   `pdb-unfold-all`) and an Imenu index for header, model, chain,
   residue, helix, and sheet entries.
+- Insert PDB record templates (`pdb-insert-template`, `C-c C-i`) for
+  HEADER, TITLE, COMPND, SOURCE, ATOM, HETATM, MODEL/ENDMDL, HELIX,
+  SHEET, SSBOND, CRYST1, CONECT, TER, END, and REMARK; insertion
+  selects the first editable field.
 
 ## Installation
 
@@ -90,6 +94,7 @@ when `C-c C-p` or `M-x pdb-tools` is first invoked.
 | `C-c C-p` | Open the `pdb-tools` transient menu |
 | `C-c C-f` | Toggle folding of the PDB section at point |
 | `C-c C-v` | Validate the current PDB buffer |
+| `C-c C-i` | Insert a PDB record template |
 | `TAB` / `C-TAB` | Move to the next PDB tab stop |
 
 The `PDB` menu exposes the same commands under `Select`, `Navigate`,
