@@ -25,8 +25,15 @@ undo 都可正常使用。该模式还支持可选的外部 `pdb-tools` 集成�
 - 可选的 `pdb-tools` transient 菜单（`C-c C-p`），覆盖重编号、选择/删除、
   tidy/sort、报告、下载、转换、拆分以及多文件操作。
 - 可选的 `pdb-view` 命令，将选中原子发送到 PyMOL 查看。
-- 字体高亮使用 lazy JIT fontification；chunk 大小可通过
-  `pdb-font-lock-chunk-size` 自定义。
+- 丰富的语法高亮：记录名、REMARK 编号、原子字段（序号、名称、残基、
+  链、坐标、占有率、B 因子、元素、电荷）、残基类别和数值元数据。
+- 鼠标悬浮提示：记录名描述、ATOM/HETATM 字段（列号与值）、残基类别，
+  以及 REMARK 2/3/465/500 的解析信息。
+- Flymake 校验（默认通过 `pdb-enable-flymake` 开启）：缺失残基、
+  结构/实验 REMARK、MODEL/ENDMDL 不匹配、HEADER/END 记录和过短的
+  ATOM/HETATM 记录；`pdb-validate-file` 在独立 buffer 中列出问题。
+- 分段折叠（`pdb-fold-toggle`、`pdb-fold-all`、`pdb-unfold-all`）
+  与 Imenu 索引：header、model、chain、residue、helix 和 sheet。
 
 ## 安装
 
@@ -68,6 +75,8 @@ undo 都可正常使用。该模式还支持可选的外部 `pdb-tools` 集成�
 | `C-<down-mouse-2>` | 选择鼠标点击的残基 |
 | `C-M-<down-mouse-2>` | 选择鼠标点击的链 |
 | `C-c C-p` | 打开 `pdb-tools` transient 菜单 |
+| `C-c C-f` | 折叠/展开光标处的 PDB 分段 |
+| `C-c C-v` | 校验当前 PDB buffer |
 | `TAB` / `C-TAB` | 跳到下一个 PDB tab stop |
 
 `PDB` 菜单在 `Select`、`Navigate`、`Change Values`、`Increment Values`、
@@ -114,11 +123,19 @@ Apache-2.0 许可证。
 (set-face-attribute 'pdb-key1-face nil :background "dim gray")
 (set-face-attribute 'pdb-comment-face nil
                     :foreground "dark gray")
+(set-face-attribute 'pdb-residue-acidic-face nil
+                    :foreground "red")
 ```
+
+`pdb-key1-face` 通过 `pdb-coordinate-face` 控制坐标列；
+`pdb-comment-face` 控制注释和元数据。其它 face 包括
+`pdb-record-face`、`pdb-atom-name-face`、
+`pdb-residue-acidic-face` 至 `pdb-residue-other-face`、
+`pdb-occupancy-face` 和 `pdb-bfactor-face`。
 
 可用 `M-x list-colors-display` 查看可用颜色名。
 `pdb-font-lock-chunk-size` 控制 lazy fontification 的 chunk 大小，默认
-1500 个字符。
+1500 个字符。将 `pdb-enable-flymake` 设为 nil 可关闭自动 Flymake 校验。
 
 ## 限制
 

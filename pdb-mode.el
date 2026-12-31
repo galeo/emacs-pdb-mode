@@ -60,6 +60,8 @@
   "M-n" #'pdb-forward-residue
   "M-p" #'pdb-back-residue
   "C-c C-p" #'pdb-tools
+  "C-c C-f" #'pdb-fold-toggle
+  "C-c C-v" #'pdb-validate-file
   "C-M-n" #'pdb-forward-chain
   "C-M-p" #'pdb-back-chain)
 
@@ -117,6 +119,10 @@
     ("Miscellaneous"
      ["  Open in PyMOL"     pdb-view  t]
      ["  pdb-tools ..."    pdb-tools t]
+     ["  Validate file"    pdb-validate-file t]
+     ["  Toggle fold at point" pdb-fold-toggle t]
+     ["  Fold all sections" pdb-fold-all t]
+     ["  Unfold all sections" pdb-unfold-all t]
      ["  Toggle Fontification"
       (font-lock-mode)
       :style toggle
@@ -344,33 +350,930 @@ For amino acids from their three-letter code.")
   :type 'integer
   :group 'pdb)
 
-(defface pdb-key1-face
-  '((t :inherit highlight))
-  "Face used for pdb key fields."
-  :group 'pdb)
-
-(defface pdb-comment-face
-  '((t :inherit font-lock-comment-face))
-  "Face used for pdb comment."
-  :group 'pdb)
-
 (defvar pdb-mode-syntax-table
   (make-syntax-table (standard-syntax-table))
   "Syntax table for `pdb-mode'.")
 
+(defface pdb-key1-face
+  '((t :inherit font-lock-constant-face))
+  "Face used for PDB coordinate columns."
+  :group 'pdb)
+
+(defface pdb-comment-face
+  '((t :inherit font-lock-comment-face))
+  "Face used for PDB comments and metadata."
+  :group 'pdb)
+
+(defface pdb-record-face
+  '((t :inherit font-lock-keyword-face))
+  "Face used for PDB record names."
+  :group 'pdb)
+
+(defface pdb-number-face
+  '((t :inherit font-lock-constant-face))
+  "Face used for numeric fields outside coordinates."
+  :group 'pdb)
+
+(defface pdb-remark-number-face
+  '((t :inherit font-lock-constant-face))
+  "Face used for REMARK numbers."
+  :group 'pdb)
+
+(defface pdb-atom-index-face
+  '((t :inherit font-lock-constant-face))
+  "Face used for atom serial numbers."
+  :group 'pdb)
+
+(defface pdb-atom-name-face
+  '((t :inherit font-lock-function-name-face))
+  "Face used for atom names."
+  :group 'pdb)
+
+(defface pdb-altloc-face
+  '((t :inherit font-lock-variable-name-face :slant italic))
+  "Face used for alternate location indicators."
+  :group 'pdb)
+
+(defface pdb-chain-face
+  '((t :inherit font-lock-type-face :weight bold))
+  "Face used for chain identifiers."
+  :group 'pdb)
+
+(defface pdb-residue-number-face
+  '((t :inherit font-lock-constant-face))
+  "Face used for residue sequence numbers."
+  :group 'pdb)
+
+(defface pdb-icode-face
+  '((t :inherit font-lock-variable-name-face))
+  "Face used for residue insertion codes."
+  :group 'pdb)
+
+(defface pdb-coordinate-face
+  '((t :inherit pdb-key1-face))
+  "Face used for orthogonal coordinates."
+  :group 'pdb)
+
+(defface pdb-occupancy-face
+  '((t :inherit font-lock-constant-face))
+  "Face used for atom occupancy values."
+  :group 'pdb)
+
+(defface pdb-bfactor-face
+  '((t :inherit font-lock-constant-face))
+  "Face used for temperature factors."
+  :group 'pdb)
+
+(defface pdb-segment-face
+  '((t :inherit font-lock-variable-name-face))
+  "Face used for segment identifiers."
+  :group 'pdb)
+
+(defface pdb-element-face
+  '((t :inherit font-lock-builtin-face))
+  "Face used for element symbols."
+  :group 'pdb)
+
+(defface pdb-charge-face
+  '((t :inherit font-lock-constant-face))
+  "Face used for atom charges."
+  :group 'pdb)
+
+(defface pdb-residue-acidic-face
+  '((t :inherit font-lock-warning-face))
+  "Face used for acidic residues."
+  :group 'pdb)
+
+(defface pdb-residue-basic-face
+  '((t :inherit font-lock-builtin-face))
+  "Face used for basic residues."
+  :group 'pdb)
+
+(defface pdb-residue-polar-face
+  '((t :inherit font-lock-function-name-face))
+  "Face used for polar residues."
+  :group 'pdb)
+
+(defface pdb-residue-nonpolar-face
+  '((t :inherit font-lock-constant-face))
+  "Face used for nonpolar residues."
+  :group 'pdb)
+
+(defface pdb-residue-aromatic-face
+  '((t :inherit font-lock-keyword-face))
+  "Face used for aromatic residues."
+  :group 'pdb)
+
+(defface pdb-residue-special-face
+  '((t :inherit font-lock-variable-name-face))
+  "Face used for special residues."
+  :group 'pdb)
+
+(defface pdb-residue-nucleotide-face
+  '((t :inherit font-lock-preprocessor-face))
+  "Face used for nucleotide residues."
+  :group 'pdb)
+
+(defface pdb-residue-ion-face
+  '((t :inherit font-lock-negation-char-face))
+  "Face used for ion residues."
+  :group 'pdb)
+
+(defface pdb-residue-water-face
+  '((t :inherit font-lock-type-face))
+  "Face used for water residues."
+  :group 'pdb)
+
+(defface pdb-residue-other-face
+  '((t :inherit font-lock-comment-face))
+  "Face used for unknown residues."
+  :group 'pdb)
+
+(defcustom pdb-enable-flymake t
+  "When non-nil, enable Flymake validation in `pdb-mode' buffers."
+  :type 'boolean
+  :group 'pdb)
+
+(defconst pdb-record-descriptions
+  '(("HEADER" . "Classification, deposition date, and entry ID.")
+    ("OBSLTE" . "Obsolete entries replaced by this entry.")
+    ("TITLE" . "Description of the experiment or analysis.")
+    ("CAVEAT" . "Warnings about the entry.")
+    ("COMPND" . "Macromolecular contents of the entry.")
+    ("SOURCE" . "Source of the macromolecule.")
+    ("KEYWDS" . "Keywords describing the structure.")
+    ("EXPDTA" . "Experimental technique(s) used to determine it.")
+    ("AUTHOR" . "People responsible for the entry deposition.")
+    ("REVDAT" . "Modification dates and revision history.")
+    ("SPRSDE" . "Entries superseded by this entry.")
+    ("JRNL" . "Primary citation for the structure.")
+    ("REMARK" . "Comments about the entry and unusual features.")
+    ("DBREF" . "Cross-references to sequence databases.")
+    ("SEQADV" . "Conflicts between PDB and sequence database entries.")
+    ("SEQRES" . "Amino acid or nucleic acid sequence of residues.")
+    ("MODRES" . "Modifications to standard residues.")
+    ("HET" . "Chemical formula for non-standard groups.")
+    ("HETATM" . "Atomic coordinates for non-standard residues.")
+    ("HETSYN" . "Synonym nomenclature for non-standard groups.")
+    ("FORMUL" . "Chemical formula of the entry.")
+    ("HELIX" . "Position and type of helices in the structure.")
+    ("SHEET" . "Position and type of beta-sheets in the structure.")
+    ("TURN" . "Position and type of turns in the structure.")
+    ("SSBOND" . "Disulfide bonds between cysteine residues.")
+    ("LINK" . "Connectivity not implied by the primary structure.")
+    ("HYDBND" . "Hydrogen-bonding interactions.")
+    ("SLTBRG" . "Sugar-base links between nucleotides.")
+    ("CISPEP" . "Cis-peptide bonds.")
+    ("CRYST1" . "Unit cell parameters and space group.")
+    ("ORIGX1" . "Orthogonal coordinates origin X.")
+    ("ORIGX2" . "Orthogonal coordinates origin Y.")
+    ("ORIGX3" . "Orthogonal coordinates origin Z.")
+    ("SCALE1" . "Fractional coordinate transformation X.")
+    ("SCALE2" . "Fractional coordinate transformation Y.")
+    ("SCALE3" . "Fractional coordinate transformation Z.")
+    ("MTRIX1" . "Non-crystallographic symmetry transform X.")
+    ("MTRIX2" . "Non-crystallographic symmetry transform Y.")
+    ("MTRIX3" . "Non-crystallographic symmetry transform Z.")
+    ("TVECT" . "Translation vector.")
+    ("ATOM" . "Atomic coordinates for standard residues.")
+    ("TER" . "End of a chain of residues.")
+    ("SIGATM" . "Standard deviation of atomic coordinates.")
+    ("ANISOU" . "Anisotropic temperature factors.")
+    ("SIGUIJ" . "Standard deviation of anisotropic factors.")
+    ("CONECT" . "Connectivity between atoms.")
+    ("MODEL" . "Model serial number for multiple models.")
+    ("ENDMDL" . "End of a model.")
+    ("MASTER" . "Bookkeeping record for file integrity.")
+    ("END" . "End of the PDB file."))
+  "Hover descriptions for PDB record names.")
+
+(defconst pdb-atom-format-example
+  (concat "ATOM      1  N   ALA A   1      20.154   1.615 "
+          " 12.321  1.00 11.91           N")
+  "Example ATOM record shown in hover help.")
+
+(defconst pdb-remark-descriptions
+  '((465 . "MISSING RESIDUES - residues absent from the structure.")
+    (470 . "ZERO OCCUPANCY - atoms with zero occupancy.")
+    (475 . "ZERO OCCUPANCY ATOM DETAILS - details for such atoms.")
+    (500 . "GEOMETRY AND STEREOCHEMISTRY - geometry checks.")
+    (610 . "MISSING HETEROGENS - missing ligands or heteroatoms.")
+    (620 . "METAL COORDINATION - metal coordination issues.")
+    (2 . "RESOLUTION - experimental resolution information.")
+    (3 . "REFINEMENT - structure refinement statistics."))
+  "Hover descriptions for specific REMARK record numbers.")
+
+(defconst pdb-residue-info
+  '(("ALA" "Alanine" nonpolar "Nonpolar, hydrophobic")
+    ("VAL" "Valine" nonpolar "Nonpolar, hydrophobic")
+    ("LEU" "Leucine" nonpolar "Nonpolar, hydrophobic")
+    ("ILE" "Isoleucine" nonpolar "Nonpolar, hydrophobic")
+    ("MET" "Methionine" nonpolar "Nonpolar, hydrophobic")
+    ("PHE" "Phenylalanine" aromatic "Aromatic, hydrophobic")
+    ("TRP" "Tryptophan" aromatic "Aromatic, hydrophobic")
+    ("TYR" "Tyrosine" aromatic "Aromatic, polar")
+    ("PRO" "Proline" special "Cyclic, structural")
+    ("GLY" "Glycine" special "Smallest, flexible")
+    ("SER" "Serine" polar "Polar, hydroxyl group")
+    ("THR" "Threonine" polar "Polar, hydroxyl group")
+    ("CYS" "Cysteine" polar "Polar, disulfide bonds")
+    ("ASN" "Asparagine" polar "Polar, amide group")
+    ("GLN" "Glutamine" polar "Polar, amide group")
+    ("ASP" "Aspartic acid" acidic "Negatively charged")
+    ("GLU" "Glutamic acid" acidic "Negatively charged")
+    ("LYS" "Lysine" basic "Positively charged")
+    ("ARG" "Arginine" basic "Positively charged")
+    ("HIS" "Histidine" basic "Positively charged at low pH")
+    ("HID" "Histidine (delta protonated)" basic "Delta protonated")
+    ("HIE" "Histidine (epsilon protonated)" basic "Epsilon protonated")
+    ("HIP" "Histidine (doubly protonated)" basic "Doubly protonated")
+    ("CYX" "Cysteine (disulfide bonded)" polar "Disulfide bond")
+    ("CYM" "Cysteine (deprotonated)" polar "Deprotonated")
+    ("DA" "Deoxyadenosine" nucleotide "DNA adenine")
+    ("DT" "Deoxythymidine" nucleotide "DNA thymine")
+    ("DG" "Deoxyguanosine" nucleotide "DNA guanine")
+    ("DC" "Deoxycytidine" nucleotide "DNA cytosine")
+    ("A" "Adenosine" nucleotide "RNA adenine")
+    ("U" "Uridine" nucleotide "RNA uracil")
+    ("G" "Guanosine" nucleotide "RNA guanine")
+    ("C" "Cytidine" nucleotide "RNA cytosine")
+    ("SOL" "Water" water "Water molecule")
+    ("WAT" "Water" water "Water molecule")
+    ("HOH" "Water" water "Water molecule")
+    ("NA" "Sodium" ion "Sodium ion")
+    ("CL" "Chloride" ion "Chloride ion")
+    ("K" "Potassium" ion "Potassium ion")
+    ("MG" "Magnesium" ion "Magnesium ion")
+    ("CA" "Calcium" ion "Calcium ion")
+    ("ZN" "Zinc" ion "Zinc ion"))
+  "Known residue codes with name, class, and description.")
+
+(defconst pdb-header-record-names
+  '("HEADER" "OBSLTE" "TITLE" "CAVEAT" "COMPND" "SOURCE" "KEYWDS"
+    "EXPDTA" "AUTHOR" "REVDAT" "SPRSDE" "JRNL")
+  "PDB records that form the header block.")
+
+(defconst pdb-missing-residue-patterns
+  '("REMARK +465 +MISSING +RESIDUES?"
+    "REMARK +465 +THE +FOLLOWING +RESIDUES? +WERE +NOT +LOCATED"
+    "REMARK +465 +M +RES +C +SSSEQI"
+    "REMARK +465 +MISSING +ATOMS?")
+  "REMARK 465 patterns that announce missing residues.")
+
+(defconst pdb-missing-residue-detail-regexp
+  "REMARK +465 +\\([A-Z]\\{3\\}\\) +\\([A-Z]\\) +\\([0-9]+\\)"
+  "Regexp matching one REMARK 465 missing-residue detail line.")
+
+(defconst pdb-structural-remark-patterns
+  '(("REMARK +500 +GEOMETRY +AND +STEREOCHEMISTRY"
+     . "geometry and stereochemistry issue")
+    ("REMARK +500 +CLOSE +CONTACTS" . "close contacts issue")
+    ("REMARK +470 +ZERO +OCCUPANCY" . "zero occupancy atoms")
+    ("REMARK +475 +ZERO +OCCUPANCY" . "zero occupancy atom details")
+    ("REMARK +610 +MISSING +HETEROGENS" . "missing heterogens or ligands")
+    ("REMARK +620 +METAL +COORDINATION" . "metal coordination issue"))
+  "Regexps and messages for structural REMARK records.")
+
+(defun pdb--line-columns (line start end)
+  "Return substring of LINE from START to END, clamped to its length."
+  (let ((end (min end (length line))))
+    (if (<= end start)
+        ""
+      (substring line start end))))
+
+(defun pdb--line-record (line)
+  "Return the trimmed six-column PDB record name for LINE."
+  (string-trim (pdb--line-columns line 0 6)))
+
+(defun pdb--buffer-lines ()
+  "Return a vector containing the lines of the current buffer."
+  (save-excursion
+    (goto-char (point-min))
+    (let ((lines nil))
+      (while (not (eobp))
+        (push (buffer-substring-no-properties
+               (line-beginning-position) (line-end-position))
+              lines)
+        (forward-line 1))
+      (vconcat (nreverse lines)))))
+
+(defun pdb--line-beg-pos (line)
+  "Return the beginning position of 1-based LINE."
+  (save-excursion
+    (goto-char (point-min))
+    (forward-line (1- line))
+    (line-beginning-position)))
+
+(defun pdb--line-end-pos (line)
+  "Return the end position of 1-based LINE."
+  (save-excursion
+    (goto-char (point-min))
+    (forward-line (1- line))
+    (line-end-position)))
+
+(defun pdb--record-props ()
+  "Return face and hover properties for the matched PDB record name."
+  (save-match-data
+    (let* ((record (match-string 1))
+         (desc (cdr (assoc record pdb-record-descriptions)))
+         (text (when desc
+                 (concat record "\n\n" desc
+                         (if (member record '("ATOM" "HETATM"))
+                             (concat "\n\nFormat:\n"
+                                     pdb-atom-format-example)
+                           "")))))
+      (if text
+          (list 'face 'pdb-record-face 'help-echo text)
+        (list 'face 'pdb-record-face)))))
+
+(defun pdb--atom-field-props (group face description)
+  "Return face and hover properties for atom field GROUP."
+  (save-match-data
+    (let ((value (string-trim (match-string group))))
+      (when (not (string-empty-p value))
+        (list 'face face
+              'help-echo (concat "PDB Atom Field\n\n" description
+                                 "\nValue: " value))))))
+
+(defun pdb--residue-props (group)
+  "Return residue-class face and hover properties for GROUP."
+  (save-match-data
+    (let ((code (upcase (string-trim (match-string group)))))
+      (when (not (string-empty-p code))
+        (let* ((info (assoc code pdb-residue-info))
+               (type (or (nth 2 info) 'other))
+               (face (intern (format "pdb-residue-%s-face" type)))
+               (label (concat "PDB residue " code
+                              (if info
+                                  (format " (%s)" (nth 1 info))
+                                " (unknown)")))
+               (text (concat "Residue name (columns 18-20)\n\n"
+                             label "\nType: " (symbol-name type)
+                             (if info
+                                 (concat "\n" (nth 3 info))
+                               ""))))
+          (list 'face face 'help-echo text))))))
+
+(defun pdb--remark-missing-extra (line)
+  "Return extra hover text for REMARK 465 LINE."
+  (concat "\n\nImpact: missing residues may destabilize MD simulations; "
+          "repair or model them before use."
+          (when (string-match
+                 pdb-missing-residue-detail-regexp line)
+            (format "\nMissing residue: %s %s (chain %s)"
+                    (match-string 1 line)
+                    (match-string 3 line)
+                    (match-string 2 line)))))
+
+(defun pdb--remark-resolution-extra (line)
+  "Return resolution hover text for a REMARK 2 LINE."
+  (let ((match (string-match
+                "RESOLUTION\\. *\\([0-9.]+\\) *ANGSTROMS" line)))
+    (when match
+      (let* ((value (string-to-number (match-string 1 line)))
+             (rating (cond ((<= value 1.5) "Excellent - very high resolution.")
+                           ((<= value 2.0) "High resolution.")
+                           ((<= value 2.5) "Medium resolution.")
+                           ((<= value 3.0) "Medium-low resolution.")
+                           (t "Low resolution; verify details carefully."))))
+        (concat (format "\n\nResolution: %.2f A\n%s" value rating)
+                "\n\nHigh-resolution structures (<= 2.0 A) suit precise "
+                "analysis; low-resolution structures (> 3.0 A) need extra "
+                "verification.")))))
+
+(defun pdb--remark-refinement-extra (line)
+  "Return refinement hover text for a REMARK 3 LINE."
+  (let ((text ""))
+    (when (string-match
+           "R +VALUE +[(]WORKING +SET[)] *: *\\([0-9.]+\\)" line)
+      (let* ((value (string-to-number (match-string 1 line)))
+             (rating (cond ((<= value 0.15) "Excellent")
+                           ((<= value 0.20) "Good")
+                           ((<= value 0.25) "Acceptable")
+                           (t "High; accuracy may suffer"))))
+        (setq text (concat text
+                           (format "\n\nR-factor: %.3f\n%s"
+                                   value rating)))))
+    (when (string-match
+           "R +VALUE +[(]FREE[)] *: *\\([0-9.]+\\)" line)
+      (let ((value (string-to-number (match-string 1 line))))
+        (setq text (concat text
+                           (format "\n\nR-free: %.3f\n"
+                                   value)
+                           "Independent validation of refinement quality."))))
+    (if (string-empty-p text)
+        "\n\nStructure refinement statistics (REMARK 3)."
+      text)))
+
+(defun pdb--remark-geometry-extra (line)
+  "Return geometry hover text for REMARK 500 LINE."
+  (concat "\n\nGeometry checks: bond lengths/angles, stereochemistry, "
+          "and close contacts."
+          (if (string-match "CLOSE +CONTACTS" line)
+              "\n\nClose contacts reported; atoms may be too close."
+            "")))
+
+(defun pdb--remark-hover-text (number line)
+  "Return hover text for REMARK NUMBER on LINE, or nil."
+  (let ((desc (cdr (assoc number pdb-remark-descriptions))))
+    (when desc
+      (concat (format "REMARK %d\n\n%s" number desc)
+              (pcase number
+                (465 (pdb--remark-missing-extra line))
+                (2 (pdb--remark-resolution-extra line))
+                (3 (pdb--remark-refinement-extra line))
+                (500 (pdb--remark-geometry-extra line))
+                (_ ""))))))
+
+(defun pdb--remark-props (face)
+  "Return FACE and hover properties for the matched REMARK line."
+  (save-match-data
+    (let* ((line (buffer-substring-no-properties
+                  (line-beginning-position) (line-end-position)))
+           (number (string-to-number (match-string 2)))
+           (text (pdb--remark-hover-text number line)))
+      (if text
+          (list 'face face 'help-echo text)
+        (list 'face face)))))
+
 (defvar pdb-font-lock-keywords
-  `((,(concat
-       "\\(^ATOM..\\|HETATM\\).....\\(.\\)....\\(.\\)...\\(.\\).\\(....\\)"
-       "............\\(........\\)........\\(......\\)......\\(......\\)")
-     (1 'pdb-key1-face)
-     (2 'pdb-key1-face)
-     (3 'pdb-key1-face)
-     (4 'pdb-key1-face)
-     (5 'pdb-key1-face)
-     (6 'pdb-key1-face)
-     (7 'pdb-key1-face)
-     (8 'pdb-key1-face nil t))
-	("\\(^\\([B-G]\\|[I-Z]\\|AU\\|HE[AL]\\).*$\\)" 1 'pdb-comment-face t)))
+  `(("^\\([A-Z][A-Z0-9]*\\)"
+     (1 (pdb--record-props)))
+    (,(concat
+       "^\\(ATOM  \\|HETATM\\)"
+       "\\(.\\{5\\}\\).\\(.\\{4\\}\\)\\(.\\)\\(.\\{3\\}\\)."
+       "\\(.\\)\\(.\\{4\\}\\)\\(.\\)"
+       ".\\{3\\}"
+       "\\(.\\{8\\}\\)\\(.\\{8\\}\\)\\(.\\{8\\}\\)"
+       "\\(.\\{6\\}\\)?\\(.\\{6\\}\\)?")
+      (2 (pdb--atom-field-props 2 'pdb-atom-index-face
+            "Atom serial number (columns 7-11)") nil t)
+      (3 (pdb--atom-field-props 3 'pdb-atom-name-face
+            "Atom name (columns 13-16)") nil t)
+      (4 (pdb--atom-field-props 4 'pdb-altloc-face
+            "Alternate location indicator (column 17)") nil t)
+      (5 (pdb--residue-props 5) nil t)
+      (6 (pdb--atom-field-props 6 'pdb-chain-face
+            "Chain identifier (column 22)") nil t)
+      (7 (pdb--atom-field-props 7 'pdb-residue-number-face
+            "Residue sequence number (columns 23-26)") nil t)
+      (8 (pdb--atom-field-props 8 'pdb-icode-face
+            "Insertion code (column 27)") nil t)
+      (9 (pdb--atom-field-props 9 'pdb-coordinate-face
+            "X coordinate in Angstroms (columns 31-38)") nil t)
+      (10 (pdb--atom-field-props 10 'pdb-coordinate-face
+             "Y coordinate in Angstroms (columns 39-46)") nil t)
+      (11 (pdb--atom-field-props 11 'pdb-coordinate-face
+             "Z coordinate in Angstroms (columns 47-54)") nil t)
+      (12 (pdb--atom-field-props 12 'pdb-occupancy-face
+             "Occupancy (columns 55-60)") nil t)
+      (13 (pdb--atom-field-props 13 'pdb-bfactor-face
+             "Temperature factor (columns 61-66)") nil t))
+    (,(concat
+       "^\\(ATOM  \\|HETATM\\).\\{66\\}"
+       "\\(.\\{4\\}\\)\\(.\\{2\\}\\)\\(.\\{2\\}\\)?")
+      (2 (pdb--atom-field-props 2 'pdb-segment-face
+            "Segment identifier (columns 73-76)") nil t)
+      (3 (pdb--atom-field-props 3 'pdb-element-face
+            "Element symbol (columns 77-78)") nil t)
+      (4 (pdb--atom-field-props 4 'pdb-charge-face
+            "Charge on the atom (columns 79-80)") nil t))
+    ("^\\(HEADER\\|TITLE \\|COMPND\\|SOURCE\\|AUTHOR\\)\\(.*\\)"
+     (2 'pdb-comment-face))
+    ("^\\(REMARK\\)[ ]+\\([0-9]+\\)[ ]*\\(.*\\)"
+     (2 (pdb--remark-props 'pdb-remark-number-face) nil t)
+     (3 (pdb--remark-props 'pdb-comment-face) nil t))
+    ("\\([-+]?[0-9]*\\.?[0-9]+\\)"
+     (1 'pdb-number-face)))
+  "Font-lock keywords for `pdb-mode'.")
+
+(defun pdb--folding-ranges ()
+  "Return foldable ranges as (START . END) 1-based line numbers."
+  (let* ((lines (pdb--buffer-lines))
+         (n (length lines))
+         (i 0)
+         (ranges nil))
+    (while (< i n)
+      (let ((record (pdb--line-record (aref lines i))))
+        (cond
+         ((member record pdb-header-record-names)
+          (let ((j (1+ i)))
+            (while (and (< j n)
+                        (member (pdb--line-record (aref lines j))
+                                pdb-header-record-names))
+              (setq j (1+ j)))
+            (when (> (- j i) 1)
+              (push (cons (1+ i) j) ranges))
+            (setq i j)))
+         ((equal record "REMARK")
+          (let ((j (1+ i)))
+            (while (and (< j n)
+                        (equal (pdb--line-record (aref lines j)) "REMARK"))
+              (setq j (1+ j)))
+            (when (> (- j i) 1)
+              (push (cons (1+ i) j) ranges))
+            (setq i j)))
+         ((equal record "MODEL")
+          (let ((j (1+ i))
+                (end nil))
+            (while (and (< j n) (not end))
+              (when (equal (pdb--line-record (aref lines j)) "ENDMDL")
+                (setq end j))
+              (setq j (1+ j)))
+            (when end
+              (push (cons (1+ i) (1+ end)) ranges)))
+          (setq i (1+ i)))
+         ((member record '("ATOM" "HETATM"))
+          (let* ((line (aref lines i))
+                 (chain (string-trim (pdb--line-columns line 21 22)))
+                 (chain (if (string-empty-p chain) "Unknown" chain))
+                 (j (1+ i))
+                 (done nil))
+            (while (and (< j n) (not done))
+              (let* ((next (aref lines j))
+                     (rec (pdb--line-record next)))
+                (cond
+                 ((equal rec "TER")
+                  (setq j (1+ j)
+                        done t))
+                 ((and (member rec '("ATOM" "HETATM"))
+                       (equal
+                        (let ((c (string-trim
+                                  (pdb--line-columns next 21 22))))
+                          (if (string-empty-p c) "Unknown" c))
+                        chain))
+                  (setq j (1+ j)))
+                 (t (setq done t)))))
+            (when (> (- j i) 1)
+              (push (cons (1+ i) j) ranges))
+            (setq i j)))
+         ((member record '("TER" "ENDMDL"))
+          (setq i (1+ i)))
+         ((equal record "CONECT")
+          (let ((j (1+ i)))
+            (while (and (< j n)
+                        (equal (pdb--line-record (aref lines j)) "CONECT"))
+              (setq j (1+ j)))
+            (when (> (- j i) 1)
+              (push (cons (1+ i) j) ranges))
+            (setq i j)))
+         ((string-empty-p record)
+          (setq i (1+ i)))
+         (t
+          (let ((j (1+ i)))
+            (while (and (< j n)
+                        (equal (pdb--line-record (aref lines j)) record))
+              (setq j (1+ j)))
+            (when (> (- j i) 1)
+              (push (cons (1+ i) j) ranges))
+            (setq i j))))))
+    (nreverse ranges)))
+
+(defun pdb--innermost-range-at-line (ranges line)
+  "Return the innermost of RANGES containing 1-based LINE."
+  (let (best)
+    (dolist (range ranges best)
+      (when (and (<= (car range) line)
+                 (<= line (cdr range)))
+        (when (or (null best) (> (car range) (car best)))
+          (setq best range))))))
+
+(defun pdb--fold-overlay-for-range (range)
+  "Return the fold overlay covering RANGE, if present."
+  (let ((beg (pdb--line-beg-pos (car range)))
+        (end (pdb--line-end-pos (cdr range)))
+        (result nil))
+    (dolist (ov (overlays-in beg (min (point-max) (1+ end))))
+      (when (and (eq (overlay-get ov 'pdb-fold) t)
+                 (equal (overlay-get ov 'pdb-fold-range) range))
+        (setq result ov)))
+    result))
+
+(defun pdb--make-fold-overlay (range)
+  "Create and return a fold overlay hiding RANGE."
+  (let* ((start (car range))
+         (end (cdr range))
+         (beg (pdb--line-end-pos start))
+         (end-pos (min (point-max) (1+ (pdb--line-end-pos end))))
+         (ov (make-overlay beg end-pos nil nil)))
+    (overlay-put ov 'pdb-fold t)
+    (overlay-put ov 'pdb-fold-range range)
+    (overlay-put ov 'invisible t)
+    (overlay-put ov 'before-string " ...")
+    ov))
+
+(defun pdb-fold-toggle ()
+  "Toggle folding of the PDB section at point."
+  (interactive)
+  (let* ((line (line-number-at-pos (point)))
+         (ranges (pdb--folding-ranges))
+         (range (pdb--innermost-range-at-line ranges line)))
+    (if (null range)
+        (message "No foldable PDB section at point")
+      (let ((ov (pdb--fold-overlay-for-range range)))
+        (if ov
+            (progn
+              (delete-overlay ov)
+              (message "Unfolded PDB section"))
+          (pdb--make-fold-overlay range)
+          (message "Folded PDB section"))))))
+
+(defun pdb-fold-all ()
+  "Fold all detected PDB sections in the current buffer."
+  (interactive)
+  (pdb-unfold-all)
+  (dolist (range (pdb--folding-ranges))
+    (pdb--make-fold-overlay range))
+  (message "Folded PDB sections"))
+
+(defun pdb-unfold-all ()
+  "Remove all PDB folding overlays from the current buffer."
+  (interactive)
+  (dolist (ov (overlays-in (point-min) (point-max)))
+    (when (overlay-get ov 'pdb-fold)
+      (delete-overlay ov)))
+  (message "Unfolded all PDB sections"))
+
+(defun pdb--imenu-index ()
+  "Return an Imenu index for the current PDB buffer."
+  (let* ((lines (pdb--buffer-lines))
+         (n (length lines))
+         (i 0)
+         (entries nil)
+         (model nil)
+         (current-chain nil)
+         (last-residue nil))
+    (while (< i n)
+      (let* ((line (aref lines i))
+             (record (pdb--line-record line))
+             (pos (pdb--line-beg-pos (1+ i))))
+        (pcase record
+          ("HEADER"
+           (let ((desc
+                  (string-trim (pdb--line-columns
+                                line 6 (length line)))))
+             (push (cons (if (string-empty-p desc)
+                             "Header"
+                           (concat "Header: " desc))
+                         pos)
+                   entries)))
+          ("MODEL"
+           (let* ((num (string-trim
+                        (pdb--line-columns line 10 14)))
+                  (name (format "Model %s"
+                                (if (string-empty-p num) "?" num))))
+             (setq model name
+                   current-chain nil
+                   last-residue nil)
+             (push (cons name pos) entries)))
+          ("ENDMDL"
+           (setq model nil
+                 current-chain nil
+                 last-residue nil))
+          ("HELIX"
+           (let ((id (string-trim
+                      (pdb--line-columns line 7 10))))
+             (push (cons (concat "Helix " id) pos) entries)))
+          ("SHEET"
+           (let ((strand (string-trim
+                           (pdb--line-columns line 7 10)))
+                 (sheet (string-trim
+                         (pdb--line-columns line 11 14))))
+             (push (cons (format "Sheet %s Strand %s" sheet strand)
+                         pos)
+                   entries)))
+          (_ nil))
+        (when (member record '("ATOM" "HETATM"))
+          (let* ((chain-id (string-trim
+                            (pdb--line-columns line 21 22)))
+                 (chain-name (if (string-empty-p chain-id)
+                                 "Unknown"
+                               chain-id))
+                 (res-name (string-trim
+                            (pdb--line-columns line 17 20)))
+                 (res-seq (string-trim
+                           (pdb--line-columns line 22 26)))
+                 (prefix (if model (concat model " / ") "")))
+            (when (not (equal chain-id current-chain))
+              (setq current-chain chain-id
+                    last-residue nil)
+              (push (cons (concat prefix "Chain " chain-name) pos)
+                    entries))
+            (let ((residue-key
+                   (concat chain-id "|" res-name "|" res-seq)))
+              (when (not (equal residue-key last-residue))
+                (setq last-residue residue-key)
+                (push (cons (concat prefix "Chain " chain-name
+                                    " / " res-name " " res-seq)
+                            pos)
+                      entries)))))
+        (setq i (1+ i))))
+    (nreverse entries)))
+
+(defun pdb--collect-diagnostics ()
+  "Return PDB validation issues as (LINE MESSAGE SEVERITY CODE) lists."
+  (let* ((lines (pdb--buffer-lines))
+         (n (length lines))
+         (issues nil)
+         (has-header nil)
+         (has-end nil)
+         (model-count 0)
+         (endmdl-count 0)
+         (chains nil)
+         (r-factor nil)
+         (i 0)
+         (case-fold-search t))
+    (while (< i n)
+      (let* ((text (aref lines i))
+             (record (pdb--line-record text))
+             (line-no (1+ i)))
+        (when (and (member record '("ATOM" "HETATM"))
+                   (< (length text) 54))
+          (push (list line-no
+                      (concat "ATOM/HETATM record is too short; minimum "
+                              "54 characters required.")
+                      'error "short-atom-record")
+                issues))
+        (cond
+         ((equal record "HEADER")
+          (setq has-header t))
+         ((equal record "END")
+          (setq has-end t))
+         ((equal record "MODEL")
+          (setq model-count (1+ model-count)))
+         ((equal record "ENDMDL")
+          (setq endmdl-count (1+ endmdl-count)))
+         ((equal record "TER")
+          (let ((chain (string-trim
+                        (pdb--line-columns text 21 22))))
+            (when (and (not (string-empty-p chain))
+                       (not (member chain chains)))
+              (push chain chains))))
+         ((equal record "REMARK")
+          (let (matched)
+            (dolist (pattern pdb-missing-residue-patterns)
+              (when (string-match-p pattern text)
+                (setq matched t)))
+            (when matched
+              (push (list line-no
+                          (concat "File contains REMARK 465 missing-residue "
+                                  "information; MD simulation may be affected.")
+                          'warning "missing-residues")
+                    issues)
+              (let ((j (1+ i))
+                    (limit (min n (+ i 20))))
+                (while (and (< j limit)
+                            (string-prefix-p "REMARK 465"
+                                             (aref lines j)))
+                  (let ((detail (aref lines j)))
+                    (when (string-match
+                           pdb-missing-residue-detail-regexp detail)
+                      (push (list (1+ j)
+                                  (format
+                                   "Missing residue detail: %s-%s in chain %s."
+                                   (match-string 1 detail)
+                                   (match-string 3 detail)
+                                   (match-string 2 detail))
+                                  'note "missing-residue-detail")
+                            issues)))
+                  (setq j (1+ j)))))
+            (when (string-match pdb-missing-residue-detail-regexp text)
+              (push (list line-no
+                          (format "Missing residue: %s %s (chain %s)."
+                                  (match-string 1 text)
+                                  (match-string 3 text)
+                                  (match-string 2 text))
+                          'error "specific-missing-residue")
+                    issues))
+            (dolist (item pdb-structural-remark-patterns)
+              (when (string-match-p (car item) text)
+                (push (list line-no
+                            (concat "Structure quality issue: "
+                                    (cdr item) ".")
+                            'note "structural-issue")
+                      issues)))
+            (when (string-match
+                   "REMARK +2 +RESOLUTION\\. *\\([0-9.]+\\) *ANGSTROMS"
+                   text)
+              (let* ((value (string-to-number (match-string 1 text)))
+                     (message
+                      (format "Experimental resolution: %.2f A." value))
+                     (severity 'note))
+                (cond ((> value 3.0)
+                       (setq severity 'warning)
+                       (setq message
+                             (concat message
+                                     " Low resolution; verify structure.")))
+                      ((<= value 1.5)
+                       (setq message
+                             (concat message " High resolution."))))
+                (push (list line-no message severity "resolution-info")
+                      issues)))
+            (when (string-match
+                   "REMARK +3 +R +VALUE +[(]WORKING +SET[)] *: *\\([0-9.]+\\)"
+                   text)
+              (let* ((value (string-to-number (match-string 1 text)))
+                     (message (format "R-factor: %.3f." value))
+                     (severity 'note))
+                (when (> value 0.25)
+                  (setq severity 'warning)
+                  (setq message
+                        (concat message
+                                " High R-factor; accuracy may suffer.")))
+                (setq r-factor value)
+                (push (list line-no message severity "r-factor-info")
+                      issues)))
+            (when (string-match
+                   "REMARK +3 +R +VALUE +[(]FREE[)] *: *\\([0-9.]+\\)"
+                   text)
+              (let* ((value (string-to-number (match-string 1 text)))
+                     (message (format "R-free: %.3f." value)))
+                (when (and r-factor
+                           (> (- value r-factor) 0.1))
+                  (setq message
+                        (concat message
+                                " R-free differs from R-factor by > 0.1; "
+                                "possible overfitting.")))
+                (push (list line-no message 'note "r-free-info")
+                      issues))))))
+        (setq i (1+ i))))
+    (unless has-header
+      (push (list 1 "PDB file should start with a HEADER record."
+                  'note "missing-header")
+            issues))
+    (unless has-end
+      (push (list (max 1 n) "PDB file should end with an END record."
+                  'warning "missing-end")
+            issues))
+    (when (/= model-count endmdl-count)
+      (push (list 1
+                  (format "Mismatched MODEL (%d) and ENDMDL (%d) records."
+                          model-count endmdl-count)
+                  'error "model-mismatch")
+            issues))
+    (when chains
+      (push (list 1
+                  (format "TER records terminate chains: %s."
+                          (mapconcat #'identity (nreverse chains) ", "))
+                  'note "chain-breaks")
+            issues))
+    (sort (nreverse issues)
+          (lambda (a b) (< (car a) (car b))))))
+
+(defun pdb--line-region (line)
+  "Return buffer positions (BEG . END) for 1-based LINE."
+  (save-excursion
+    (goto-char (point-min))
+    (forward-line (max 0 (1- line)))
+    (let ((beg (line-beginning-position))
+          (end (line-end-position)))
+      (when (= beg end)
+        (setq end (min (point-max) (1+ end))))
+      (cons beg (max beg end)))))
+
+(declare-function flymake-mode "flymake")
+(declare-function flymake-make-diagnostic "flymake")
+
+(put 'pdb--flymake-backend 'flymake-always-safe t)
+
+(defun pdb--flymake-backend (report-fn &rest _args)
+  "Report PDB validation diagnostics through Flymake."
+  (let ((diagnostics nil))
+    (dolist (issue (pdb--collect-diagnostics))
+      (let ((region (pdb--line-region (nth 0 issue))))
+        (push (flymake-make-diagnostic
+               (current-buffer)
+               (car region) (cdr region)
+               (pcase (nth 2 issue)
+                 ('error :error)
+                 ('warning :warning)
+                 (_ :note))
+               (list "pdb" (nth 3 issue) (nth 1 issue)))
+              diagnostics)))
+    (funcall report-fn (nreverse diagnostics))))
+
+(defun pdb-validate-file ()
+  "Validate the current PDB buffer and display the diagnostics."
+  (interactive)
+  (let ((issues (pdb--collect-diagnostics))
+        (buf (get-buffer-create "*PDB validation*")))
+    (with-current-buffer buf
+      (let ((inhibit-read-only t))
+        (erase-buffer)
+        (special-mode)
+        (insert (format "PDB validation: %d issue(s)\n\n"
+                        (length issues)))
+        (if (null issues)
+            (insert "No issues found.\n")
+          (dolist (issue issues)
+            (insert
+             (format "%d: [%s] %s (%s)\n"
+                     (nth 0 issue)
+                     (upcase (symbol-name (nth 2 issue)))
+                     (nth 1 issue)
+                     (nth 3 issue)))))))
+    (message "PDB validation: %d issue(s)" (length issues))
+    (display-buffer buf)))
 
 
 (defun pdb--http-status-line ()
@@ -1844,7 +2747,10 @@ from the minibuffer (M-x pdb SPACE gives you a list of commands).
 Some mouse/key bindings aid PDB file navigation:
 C-middlemouse selects residue where button clicked.
 M-p and M-n jump to the previous/next residue.
-C-M-p and C-M-n jump to the previous/next chain."
+C-M-p and C-M-n jump to the previous/next chain.
+C-c C-f toggles folding of the section at point.
+C-c C-v validates the buffer; Flymake validation is controlled by
+`pdb-enable-flymake'."
   :group 'pdb
   :keymap pdb-mode-map
   :syntax-table pdb-mode-syntax-table
@@ -1878,9 +2784,15 @@ C-M-p and C-M-n jump to the previous/next chain."
 	            80))
 
   ;; Get font-lock to work
+  (setq-local font-lock-extra-managed-props '(help-echo))
   (setq-local font-lock-defaults
               '(pdb-font-lock-keywords nil nil ((?_ . "w"))))
-  (setq-local jit-lock-chunk-size pdb-font-lock-chunk-size))
+  (setq-local jit-lock-chunk-size pdb-font-lock-chunk-size)
+  (setq-local imenu-create-index-function #'pdb--imenu-index)
+  (when pdb-enable-flymake
+    (add-hook 'flymake-diagnostic-functions
+              #'pdb--flymake-backend nil t)
+    (flymake-mode 1)))
 
 (defun pdb--init-cryst1 ()
   "Initialize unit cell data from the CRYST1 record."

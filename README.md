@@ -34,8 +34,18 @@ Original project page:
   conversion, splitting, and multi-file operations.
 - Optional `pdb-view` command for displaying selected atoms in
   PyMOL.
-- Font-lock highlighting with lazy JIT fontification; the chunk size
-  is customizable via `pdb-font-lock-chunk-size`.
+- Rich syntax highlighting for record names, REMARK numbers, atom
+  fields (serial, name, residue, chain, coordinates, occupancy,
+  B-factor, element, charge), residue classes, and numeric metadata.
+- Hover tooltips on record names, ATOM/HETATM fields, residue classes,
+  and REMARK 2/3/465/500 metadata.
+- Flymake validation (enabled by default via `pdb-enable-flymake`)
+  for missing residues, structural/experimental REMARKs,
+  MODEL/ENDMDL mismatches, HEADER/END records, and short ATOM/HETATM
+  records; `pdb-validate-file` lists issues in a separate buffer.
+- Section folding (`pdb-fold-toggle`, `pdb-fold-all`,
+  `pdb-unfold-all`) and an Imenu index for header, model, chain,
+  residue, helix, and sheet entries.
 
 ## Installation
 
@@ -78,6 +88,8 @@ when `C-c C-p` or `M-x pdb-tools` is first invoked.
 | `C-<down-mouse-2>` | Select clicked residue |
 | `C-M-<down-mouse-2>` | Select clicked chain |
 | `C-c C-p` | Open the `pdb-tools` transient menu |
+| `C-c C-f` | Toggle folding of the PDB section at point |
+| `C-c C-v` | Validate the current PDB buffer |
 | `TAB` / `C-TAB` | Move to the next PDB tab stop |
 
 The `PDB` menu exposes the same commands under `Select`, `Navigate`,
@@ -133,11 +145,20 @@ Faces can be customized directly, for example:
 (set-face-attribute 'pdb-key1-face nil :background "dim gray")
 (set-face-attribute 'pdb-comment-face nil
                     :foreground "dark gray")
+(set-face-attribute 'pdb-residue-acidic-face nil
+                    :foreground "red")
 ```
+
+`pdb-key1-face` themes coordinate columns through
+`pdb-coordinate-face`; `pdb-comment-face` themes comments and metadata.
+Other faces include `pdb-record-face`, `pdb-atom-name-face`,
+`pdb-residue-acidic-face` through `pdb-residue-other-face`,
+`pdb-occupancy-face`, and `pdb-bfactor-face`.
 
 Use `M-x list-colors-display` to inspect available color names.
 `pdb-font-lock-chunk-size` controls the lazy fontification chunk size
-(default 1500 characters).
+(default 1500 characters).  Set `pdb-enable-flymake` to nil to disable
+automatic Flymake validation.
 
 ## Limitations
 
