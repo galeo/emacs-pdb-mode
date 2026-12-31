@@ -154,7 +154,7 @@
      ["Remove all but ATOM/HETATM records" pdb-tidy-xyz  t])
     ("New ..."
      ["amino acid(s)"            pdb-new-sequence t]
-     ["DNA base(s)"           pdb-new-dnaseq t]
+     ["DNA/RNA base(s)"       pdb-new-dnaseq t]
      ["PDB entry"           pdb-new-pdb t])
     ("Insert Record"
      ["Header" (pdb-insert-template "header") t]
@@ -230,6 +230,7 @@ Paths containing spaces are passed directly; do not shell-quote them.")
     ("dA" . "A  ")
     ("dG" . "G  ")
     ("dT" . "T  ")
+    ("dU" . "U  ")
     ("dC" . "C  "))
   "Lookup table to convert single-letter to three-letter amino acid codes.")
 
@@ -2812,7 +2813,7 @@ ATOM      4  O   GLY A   1       2.155   1.057   0.000  1.00 20.00           O\n
 (defun pdb-new-base (pdb-test-number pdb-test-string
                       &optional defer-renumber)
   "Insert base"
-  (interactive "nResidue number: \nsBase type (A/C/G/T): ")
+  (interactive "nResidue number: \nsBase type (A/C/G/T/U): ")
   (let* ((input (upcase (string-trim pdb-test-string)))
          (resname (cdr (assoc-string (concat "d" input)
                                      pdb-amino-lookup))))
@@ -2873,10 +2874,10 @@ ignoring anything but standard 20 amino acids."
       (pdb-renumber-atoms insert-start (point-max) start-serial))))
 
 (defun pdb-new-dnaseq (pdb-test-number pdb-test-string)
-  "Create dummy DNA bases from sequence.
+  "Create dummy DNA/RNA bases from sequence.
 
 Reads in start number and a single letter code sequence,
-ignoring anything but standard 4 bases."
+ignoring anything but A/C/G/T/U bases."
   (interactive
    "nNumber of first residue: \nsInput sequence (single letter): ")
   (let* ((i 0)
@@ -2885,7 +2886,7 @@ ignoring anything but standard 4 bases."
         (inserted nil))
     (while (< i (length pdb-test-string))
       (let ((str (upcase (substring pdb-test-string i (1+ i)))))
-        (when (string-match (rx (any "ACGT")) str)
+        (when (string-match (rx (any "ACGTU")) str)
           (pdb-new-base (+ pdb-test-number i) str t)
           (setq inserted t)))
       (setq i (1+ i)))

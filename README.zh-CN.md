@@ -21,7 +21,7 @@ undo 都可正常使用。该模式还支持可选的外部 `pdb-tools` 集成�
   Euler 三元组旋转、基于 CRYST1 晶胞数据的分数/正交坐标互换。
 - 记录清理：删除非蛋白原子、氢原子、HETATM 或非坐标记录；只保留 CA；
   ATOM/HETATM 互换；转换为 poly-ALA/GLY；在文件末尾添加 END。
-- 创建氨基酸和 DNA 碱基模板，并从 RCSB 通过 HTTPS 下载 PDB 条目。
+- 创建氨基酸和 DNA/RNA 碱基模板，并从 RCSB 通过 HTTPS 下载 PDB 条目。
 - 可选的 `pdb-tools` transient 菜单（`C-c C-p`），覆盖重编号、选择/删除、
   tidy/sort、报告、下载、转换、拆分以及多文件操作。
 - 可选的 `pdb-view` 命令，将选中原子发送到 PyMOL 查看。
