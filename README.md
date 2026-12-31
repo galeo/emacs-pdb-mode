@@ -34,7 +34,9 @@ Original project page:
   conversion, splitting, and multi-file operations.
 - Optional `pdb-view` command for displaying selected atoms in
   PyMOL.
-- Rich syntax highlighting for record names, REMARK numbers, atom
+- Rich syntax highlighting for categorized record names (header,
+  primary, heterogen, secondary, connectivity, crystallographic,
+  coordinate, bookkeeping), REMARK numbers, TER/MODEL fields, atom
   fields (serial, name, residue, chain, coordinates, occupancy,
   B-factor, element, charge), residue classes, and numeric metadata.
 - Hover tooltips on record names, ATOM/HETATM fields, residue classes,

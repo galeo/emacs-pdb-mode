@@ -386,6 +386,56 @@ For amino acids from their three-letter code.")
   "Face used for PDB record names."
   :group 'pdb)
 
+(defface pdb-header-face
+  '((t :inherit font-lock-keyword-face))
+  "Face used for PDB header record names."
+  :group 'pdb)
+
+(defface pdb-primary-face
+  '((t :inherit font-lock-constant-face))
+  "Face used for primary-structure record names."
+  :group 'pdb)
+
+(defface pdb-heterogen-face
+  '((t :inherit font-lock-warning-face))
+  "Face used for heterogen record names."
+  :group 'pdb)
+
+(defface pdb-secondary-face
+  '((t :inherit font-lock-function-name-face))
+  "Face used for secondary-structure record names."
+  :group 'pdb)
+
+(defface pdb-connectivity-annotation-face
+  '((t :inherit font-lock-preprocessor-face))
+  "Face used for connectivity-annotation record names."
+  :group 'pdb)
+
+(defface pdb-crystallographic-face
+  '((t :inherit font-lock-type-face))
+  "Face used for crystallographic record names."
+  :group 'pdb)
+
+(defface pdb-coordinate-record-face
+  '((t :inherit font-lock-builtin-face))
+  "Face used for coordinate-section record names."
+  :group 'pdb)
+
+(defface pdb-connectivity-face
+  '((t :inherit font-lock-variable-name-face))
+  "Face used for CONECT record names."
+  :group 'pdb)
+
+(defface pdb-bookkeeping-face
+  '((t :inherit font-lock-negation-char-face))
+  "Face used for bookkeeping record names."
+  :group 'pdb)
+
+(defface pdb-model-number-face
+  '((t :inherit font-lock-constant-face))
+  "Face used for MODEL/ENDMDL model numbers."
+  :group 'pdb)
+
 (defface pdb-number-face
   '((t :inherit font-lock-constant-face))
   "Face used for numeric fields outside coordinates."
@@ -482,7 +532,7 @@ For amino acids from their three-letter code.")
   :group 'pdb)
 
 (defface pdb-residue-special-face
-  '((t :inherit font-lock-variable-name-face))
+  '((t :inherit font-lock-variable-name-face :weight bold))
   "Face used for special residues."
   :group 'pdb)
 
@@ -492,7 +542,7 @@ For amino acids from their three-letter code.")
   :group 'pdb)
 
 (defface pdb-residue-ion-face
-  '((t :inherit font-lock-negation-char-face))
+  '((t :inherit font-lock-negation-char-face :weight bold))
   "Face used for ion residues."
   :group 'pdb)
 
@@ -510,6 +560,59 @@ For amino acids from their three-letter code.")
   "When non-nil, enable Flymake validation in `pdb-mode' buffers."
   :type 'boolean
   :group 'pdb)
+
+(defconst pdb-record-category-faces
+  '(("HEADER" . pdb-header-face)
+    ("OBSLTE" . pdb-header-face)
+    ("TITLE" . pdb-header-face)
+    ("CAVEAT" . pdb-header-face)
+    ("COMPND" . pdb-header-face)
+    ("SOURCE" . pdb-header-face)
+    ("KEYWDS" . pdb-header-face)
+    ("EXPDTA" . pdb-header-face)
+    ("AUTHOR" . pdb-header-face)
+    ("REVDAT" . pdb-header-face)
+    ("SPRSDE" . pdb-header-face)
+    ("JRNL" . pdb-header-face)
+    ("REMARK" . pdb-header-face)
+    ("DBREF" . pdb-primary-face)
+    ("SEQADV" . pdb-primary-face)
+    ("SEQRES" . pdb-primary-face)
+    ("MODRES" . pdb-primary-face)
+    ("HET" . pdb-heterogen-face)
+    ("HETATM" . pdb-heterogen-face)
+    ("HETSYN" . pdb-heterogen-face)
+    ("FORMUL" . pdb-heterogen-face)
+    ("HELIX" . pdb-secondary-face)
+    ("SHEET" . pdb-secondary-face)
+    ("TURN" . pdb-secondary-face)
+    ("SSBOND" . pdb-connectivity-annotation-face)
+    ("LINK" . pdb-connectivity-annotation-face)
+    ("HYDBND" . pdb-connectivity-annotation-face)
+    ("SLTBRG" . pdb-connectivity-annotation-face)
+    ("CISPEP" . pdb-connectivity-annotation-face)
+    ("CRYST1" . pdb-crystallographic-face)
+    ("ORIGX1" . pdb-crystallographic-face)
+    ("ORIGX2" . pdb-crystallographic-face)
+    ("ORIGX3" . pdb-crystallographic-face)
+    ("SCALE1" . pdb-crystallographic-face)
+    ("SCALE2" . pdb-crystallographic-face)
+    ("SCALE3" . pdb-crystallographic-face)
+    ("MTRIX1" . pdb-crystallographic-face)
+    ("MTRIX2" . pdb-crystallographic-face)
+    ("MTRIX3" . pdb-crystallographic-face)
+    ("TVECT" . pdb-crystallographic-face)
+    ("MODEL" . pdb-coordinate-record-face)
+    ("ENDMDL" . pdb-coordinate-record-face)
+    ("ATOM" . pdb-coordinate-record-face)
+    ("TER" . pdb-coordinate-record-face)
+    ("SIGATM" . pdb-coordinate-record-face)
+    ("ANISOU" . pdb-coordinate-record-face)
+    ("SIGUIJ" . pdb-coordinate-record-face)
+    ("CONECT" . pdb-connectivity-face)
+    ("MASTER" . pdb-bookkeeping-face)
+    ("END" . pdb-bookkeeping-face))
+  "Face used for each PDB record category.")
 
 (defconst pdb-record-descriptions
   '(("HEADER" . "Classification, deposition date, and entry ID.")
@@ -688,20 +791,26 @@ For amino acids from their three-letter code.")
     (forward-line (1- line))
     (line-end-position)))
 
+(defun pdb--record-face (record)
+  "Return the category face symbol for PDB RECORD name."
+  (or (cdr (assoc record pdb-record-category-faces))
+      'pdb-record-face))
+
 (defun pdb--record-props ()
   "Return face and hover properties for the matched PDB record name."
   (save-match-data
     (let* ((record (match-string 1))
-         (desc (cdr (assoc record pdb-record-descriptions)))
-         (text (when desc
-                 (concat record "\n\n" desc
-                         (if (member record '("ATOM" "HETATM"))
-                             (concat "\n\nFormat:\n"
-                                     pdb-atom-format-example)
-                           "")))))
-      (if text
-          (list 'face 'pdb-record-face 'help-echo text)
-        (list 'face 'pdb-record-face)))))
+           (desc (cdr (assoc record pdb-record-descriptions)))
+           (text (when desc
+                   (concat record "\n\n" desc
+                           (if (member record '("ATOM" "HETATM"))
+                               (concat "\n\nFormat:\n"
+                                       pdb-atom-format-example)
+                             "")))))
+      (let ((face (pdb--record-face record)))
+        (if text
+            (list 'face face 'help-echo text)
+          (list 'face face))))))
 
 (defun pdb--atom-field-props (group face description)
   "Return face and hover properties for atom field GROUP."
@@ -855,6 +964,22 @@ For amino acids from their three-letter code.")
             "Element symbol (columns 77-78)") nil t)
       (4 (pdb--atom-field-props 4 'pdb-charge-face
             "Charge on the atom (columns 79-80)") nil t))
+    (,(concat
+       "^\\(TER\\)   \\(.\\{5\\}\\)......\\(.\\{3\\}\\)."
+       "\\(.\\)\\(.\\{4\\}\\)\\(.\\)")
+      (2 (pdb--atom-field-props 2 'pdb-atom-index-face
+            "Terminating chain atom serial number (columns 7-11)")
+         nil t)
+      (3 (pdb--residue-props 3) nil t)
+      (4 (pdb--atom-field-props 4 'pdb-chain-face
+            "Terminating chain identifier (column 22)") nil t)
+      (5 (pdb--atom-field-props 5 'pdb-residue-number-face
+            "Terminating chain residue number (columns 23-26)")
+         nil t)
+      (6 (pdb--atom-field-props 6 'pdb-icode-face
+            "Terminating chain insertion code (column 27)") nil t))
+    ("^\\(MODEL\\|ENDMDL\\) *\\([0-9]+\\)"
+     (2 'pdb-model-number-face))
     ("^\\(HEADER\\|TITLE \\|COMPND\\|SOURCE\\|AUTHOR\\)\\(.*\\)"
      (2 'pdb-comment-face))
     ("^\\(REMARK\\)[ ]+\\([0-9]+\\)[ ]*\\(.*\\)"

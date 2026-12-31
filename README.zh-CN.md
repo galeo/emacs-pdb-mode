@@ -25,8 +25,10 @@ undo 都可正常使用。该模式还支持可选的外部 `pdb-tools` 集成�
 - 可选的 `pdb-tools` transient 菜单（`C-c C-p`），覆盖重编号、选择/删除、
   tidy/sort、报告、下载、转换、拆分以及多文件操作。
 - 可选的 `pdb-view` 命令，将选中原子发送到 PyMOL 查看。
-- 丰富的语法高亮：记录名、REMARK 编号、原子字段（序号、名称、残基、
-  链、坐标、占有率、B 因子、元素、电荷）、残基类别和数值元数据。
+- 丰富的语法高亮：按 header/primary/heterogen/secondary/connectivity/
+  crystallographic/coordinate/bookkeeping 分类的记录名、REMARK 编号、
+  TER/MODEL 字段、原子字段（序号、名称、残基、链、坐标、占有率、
+  B 因子、元素、电荷）、残基类别和数值元数据。
 - 鼠标悬浮提示：记录名描述、ATOM/HETATM 字段（列号与值）、残基类别，
   以及 REMARK 2/3/465/500 的解析信息。
 - Flymake 校验（默认通过 `pdb-enable-flymake` 开启）：缺失残基、
