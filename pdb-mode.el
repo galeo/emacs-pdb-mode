@@ -861,29 +861,9 @@ For amino acids from their three-letter code.")
 
 (defun pdb--buffer-lines ()
   "Return a vector containing the lines of the current buffer."
-  (save-excursion
-    (goto-char (point-min))
-    (let ((lines nil))
-      (while (not (eobp))
-        (push (buffer-substring-no-properties
-               (line-beginning-position) (line-end-position))
-              lines)
-        (forward-line 1))
-      (vconcat (nreverse lines)))))
-
-(defun pdb--line-beg-pos (line)
-  "Return the beginning position of 1-based LINE."
-  (save-excursion
-    (goto-char (point-min))
-    (forward-line (1- line))
-    (line-beginning-position)))
-
-(defun pdb--line-end-pos (line)
-  "Return the end position of 1-based LINE."
-  (save-excursion
-    (goto-char (point-min))
-    (forward-line (1- line))
-    (line-end-position)))
+  (vconcat
+   (string-lines
+    (buffer-substring-no-properties (point-min) (point-max)))))
 
 (defun pdb--record-face (record)
   "Return the category face symbol for PDB RECORD name."
@@ -1323,17 +1303,10 @@ TEMPLATE may be a template name or prefix from `pdb--record-templates'."
     pdb-residue-other-face)
   "All faces defined by `pdb-mode'.")
 
-(defun pdb--valid-color-p (color)
-  "Return non-nil if COLOR is a valid Emacs color string."
-  (and (stringp color)
-       (not (string-empty-p color))
-       (color-defined-p color)))
-
 (defun pdb--read-color (label)
   "Read a valid color with prompt LABEL."
-  (let ((color (string-trim
-                (read-string (format "Color for %s (hex or name): " label)))))
-    (unless (pdb--valid-color-p color)
+  (let ((color (read-color (format "Color for %s (hex or name): " label))))
+    (unless (color-defined-p color)
       (user-error "Invalid color: %s" color))
     color))
 
@@ -1510,8 +1483,10 @@ The color may be a hex string such as #d2e7dc or an Emacs color name."
 
 (defun pdb--fold-overlay-for-range (range)
   "Return the fold overlay covering RANGE, if present."
-  (let ((beg (pdb--line-beg-pos (car range)))
-        (end (pdb--line-end-pos (cdr range)))
+  (let ((beg (save-excursion (goto-char (point-min))
+                                  (line-beginning-position (car range))))
+        (end (save-excursion (goto-char (point-min))
+                                 (line-end-position (cdr range))))
         (result nil))
     (dolist (ov (overlays-in beg (min (point-max) (1+ end))))
       (when (and (eq (overlay-get ov 'pdb-fold) t)
@@ -1523,8 +1498,10 @@ The color may be a hex string such as #d2e7dc or an Emacs color name."
   "Create and return a fold overlay hiding RANGE."
   (let* ((start (car range))
          (end (cdr range))
-         (beg (pdb--line-end-pos start))
-         (end-pos (min (point-max) (1+ (pdb--line-end-pos end))))
+         (beg (save-excursion (goto-char (point-min))
+                            (line-end-position start)))
+         (end-pos (min (point-max) (1+ (save-excursion (goto-char (point-min))
+                          (line-end-position end)))))
          (ov (make-overlay beg end-pos nil nil)))
     (overlay-put ov 'pdb-fold t)
     (overlay-put ov 'pdb-fold-range range)
@@ -1592,7 +1569,9 @@ and Sheet entries at the top level."
     (while (< i n)
       (let* ((line (aref lines i))
              (record (pdb--line-record line))
-             (pos (pdb--line-beg-pos (1+ i))))
+             (pos (save-excursion
+                    (goto-char (point-min))
+                    (line-beginning-position (1+ i)))))
         (cond
          ((equal record "HEADER")
           (let ((desc (string-trim
@@ -1837,9 +1816,8 @@ and Sheet entries at the top level."
   "Return buffer positions (BEG . END) for 1-based LINE."
   (save-excursion
     (goto-char (point-min))
-    (forward-line (max 0 (1- line)))
-    (let ((beg (line-beginning-position))
-          (end (line-end-position)))
+    (let ((beg (line-beginning-position line))
+          (end (line-end-position line)))
       (when (= beg end)
         (setq end (min (point-max) (1+ end))))
       (cons beg (max beg end)))))
