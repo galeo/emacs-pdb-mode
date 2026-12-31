@@ -45,6 +45,9 @@ undo 都可正常使用。该模式还支持可选的外部 `pdb-tools` 集成�
   `pdb-configure-field-colors`、`pdb-toggle-face-bold`、
   `pdb-reset-colors` 和 `pdb-toggle-highlighting`；颜色可使用
   `#RRGGBB` 或 Emacs 颜色名。
+- 编辑语法：`REMARK` 行按注释处理，支持 `comment-dwim`；`-` 和 `_`
+  作为 word constituent；`pdb-enable-electric-pairs` 可自动配对
+  `[]`、`()`、`""` 和 `''`。
 
 ## 安装
 
@@ -152,7 +155,8 @@ Apache-2.0 许可证。
 
 可用 `M-x list-colors-display` 查看可用颜色名。
 `pdb-font-lock-chunk-size` 控制 lazy fontification 的 chunk 大小，默认
-1500 个字符。将 `pdb-enable-flymake` 设为 nil 可关闭自动 Flymake 校验。
+1500 个字符。将 `pdb-enable-flymake` 或 `pdb-enable-electric-pairs` 设为
+nil 可关闭自动 Flymake 校验或括号/引号自动配对。
 
 ## 限制
 

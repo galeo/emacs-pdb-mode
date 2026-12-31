@@ -57,6 +57,10 @@ Original project page:
   `pdb-configure-field-colors`, `pdb-toggle-face-bold`,
   `pdb-reset-colors`, and `pdb-toggle-highlighting`; colors accept
   `#RRGGBB` or Emacs color names.
+- Editing syntax: `REMARK` lines are comments for `comment-dwim`;
+  `-` and `_` are word constituents for residue/atom fields; and
+  `pdb-enable-electric-pairs` enables automatic `[]`, `()`, `""`,
+  and `''` pairing.
 
 ## Installation
 
@@ -174,8 +178,9 @@ are `pdb-header-face`, `pdb-primary-face`, `pdb-heterogen-face`,
 
 Use `M-x list-colors-display` to inspect available color names.
 `pdb-font-lock-chunk-size` controls the lazy fontification chunk size
-(default 1500 characters).  Set `pdb-enable-flymake` to nil to disable
-automatic Flymake validation.
+(default 1500 characters).  Set `pdb-enable-flymake` or
+`pdb-enable-electric-pairs` to nil to disable Flymake validation or
+automatic bracket/quote pairing.
 
 ## Limitations
 

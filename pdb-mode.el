@@ -46,6 +46,7 @@
 
 (require 'easymenu)
 (require 'rx)
+(require 'elec-pair)
 (defconst pdb--re-atom-hetatm
   (rx bol (or "ATOM  " "HETATM"))
   "Regexp matching ATOM/HETATM records with spaced ATOM prefix.")
@@ -411,7 +412,10 @@ For amino acids from their three-letter code.")
   :group 'pdb)
 
 (defvar pdb-mode-syntax-table
-  (make-syntax-table (standard-syntax-table))
+  (let ((table (make-syntax-table (standard-syntax-table))))
+    (modify-syntax-entry ?_ "w" table)
+    (modify-syntax-entry ?- "w" table)
+    table)
   "Syntax table for `pdb-mode'.")
 
 (defface pdb-key1-face
@@ -601,6 +605,11 @@ For amino acids from their three-letter code.")
 
 (defcustom pdb-enable-flymake t
   "When non-nil, enable Flymake validation in `pdb-mode' buffers."
+  :type 'boolean
+  :group 'pdb)
+
+(defcustom pdb-enable-electric-pairs t
+  "When non-nil, enable automatic bracket/quote pairing in PDB buffers."
   :type 'boolean
   :group 'pdb)
 
@@ -1379,6 +1388,18 @@ The color may be a hex string such as #d2e7dc or an Emacs color name."
   (font-lock-mode (if font-lock-mode 0 1))
   (message "PDB highlighting %s"
            (if font-lock-mode "enabled" "disabled")))
+
+(defun pdb--syntax-propertize (start end)
+  "Mark REMARK record lines as comments between START and END."
+  (save-excursion
+    (goto-char (max (point-min) start))
+    (beginning-of-line)
+    (while (and (< (point) end) (not (eobp)))
+      (when (looking-at (rx bol (group "R") "EMARK"))
+        (put-text-property
+         (match-beginning 1) (match-end 1)
+         'syntax-table (string-to-syntax "<")))
+      (forward-line 1))))
 
 (defun pdb--folding-ranges ()
   "Return foldable ranges as (START . END) 1-based line numbers."
@@ -3391,12 +3412,31 @@ C-c C-v validates the buffer; Flymake validation is controlled by
 	            78 ;; Charge on atom
 	            80))
 
+  ;; Comment and word syntax
+  (setq-local comment-start "REMARK ")
+  (setq-local comment-end "")
+  (setq-local comment-start-skip
+              (rx bol "REMARK" (zero-or-more (any " \t"))))
+  (when (boundp 'comment-start-line-regexp)
+    (set (make-local-variable 'comment-start-line-regexp)
+         (rx bol "REMARK" (zero-or-more (any " \t")))))
+  (setq-local syntax-propertize-function #'pdb--syntax-propertize)
+
   ;; Get font-lock to work
   (setq-local font-lock-extra-managed-props '(help-echo))
   (setq-local font-lock-defaults
-              '(pdb-font-lock-keywords nil nil ((?_ . "w"))))
+              '(pdb-font-lock-keywords t nil
+                                       ((?_ . "w") (?- . "w"))))
   (setq-local jit-lock-chunk-size pdb-font-lock-chunk-size)
   (setq-local imenu-create-index-function #'pdb--imenu-index)
+  (when pdb-enable-electric-pairs
+    (setq-local electric-pair-pairs
+                (cons '(?' . ?')
+                      (default-value 'electric-pair-pairs)))
+    (setq-local electric-pair-text-pairs
+                (cons '(?' . ?')
+                      (default-value 'electric-pair-text-pairs)))
+    (electric-pair-local-mode 1))
   (when pdb-enable-flymake
     (add-hook 'flymake-diagnostic-functions
               #'pdb--flymake-backend nil t)
