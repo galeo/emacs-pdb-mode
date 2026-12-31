@@ -1323,58 +1323,101 @@ RECORD is the PDB record name."
 
 
 (defconst pdb--record-templates
-  `(("Header Record" "header" "PDB header record"
-     ,(concat "HEADER    ${1:CLASSIFICATION}           "
-             "${2:DEPOSITION-DATE}   ${3:ID-CODE}"))
-    ("Title Record" "title" "PDB title record"
-     "TITLE     ${1:TITLE OF THE EXPERIMENT}")
-    ("Compound Record" "compnd" "PDB compound record"
-     ,(concat "COMPND    MOL_ID: ${1:1};\n"
-             "COMPND   2 MOLECULE: ${2:MOLECULE NAME};\n"
-             "COMPND   3 CHAIN: ${3:A};\n"
-             "COMPND   4 SYNONYM: ${4:SYNONYM};"))
-    ("Source Record" "source" "PDB source record"
-     ,(concat "SOURCE    MOL_ID: ${1:1};\n"
-             "SOURCE   2 ORGANISM_SCIENTIFIC: ${2:ORGANISM NAME};\n"
-             "SOURCE   3 ORGANISM_TAXID: ${3:TAXID};"))
-    ("Atom Record" "atom" "PDB atom record"
-     ,(concat "ATOM  ${1:    1}  ${2:N  } ${3:ALA} "
-             "${4:A}${5:   1}    ${6:   20.154} "
-             "${7:   1.615} ${8:  12.321}  ${9:1.00} "
-             "${10:11.91}           ${11:N  }"))
-    ("HetAtom Record" "hetatm" "PDB hetatm record"
-     ,(concat "HETATM${1:    1}  ${2:O  } ${3:HOH} "
-             "${4:A}${5:   1}    ${6:   22.140} "
-             "${7:   2.615} ${8:  13.221}  ${9:1.00} "
-             "${10:10.00}           ${11:O  }"))
-    ("Model Record" "model" "PDB model record with ENDMDL"
-     ,(concat "MODEL        ${1:1}\n"
-             "${2:// ATOM records go here}\n"
-             "ENDMDL"))
-    ("Helix Record" "helix" "PDB helix record"
-     ,(concat "HELIX  ${1:  1} ${2:  1} ${3:GLY} ${4:A} "
-             "${5:  86}  ${6:GLY} ${7:A} ${8:  94}  "
-             "${9:1}                   ${10:9}"))
-    ("Sheet Record" "sheet" "PDB sheet record"
-     ,(concat "SHEET  ${1:  1} ${2:A1} ${3:5} ${4:THR} "
-             "${5:A}${6:107}  ${7:ARG} ${8:A}${9:110}  ${10:0}"))
-    ("SSBOND Record" "ssbond" "PDB disulfide bond record"
-     ,(concat "SSBOND ${1:  1} ${2:CYS} ${3:A} ${4:  65}    "
-             "${5:CYS} ${6:A} ${7:  72}                          "
-             "${8:1555}   ${9:1555}  ${10:2.03}"))
-    ("Crystal Record" "cryst1" "PDB crystal record"
-     ,(concat "CRYST1${1:   50.240}${2:   58.150}"
-             "${3:   61.610}${4:  90.00}${5:  90.00}"
-             "${6:  90.00} ${7:P 21 21 21}${8:    4}"))
-    ("Connect Record" "conect" "PDB connectivity record"
-     "CONECT${1:    1}${2:    2}${3:    5}")
-    ("TER Record" "ter" "PDB chain terminator record"
-     "TER   ${1:  485}      ${2:GLY} ${3:A}${4:  77}")
-    ("END Record" "end" "PDB end record"
-     "END")
-    ("Remark Record" "remark" "PDB remark record"
-     "REMARK ${1:  1} ${2:REFERENCE 1}"))
+  (list
+    (list "Header Record" "header" "PDB header record"
+     (concat
+      "HEADER    ${1:CLASSIFICATION}                     "
+      "     ${2:20-MAY-93}   ${3:1HVJ}              "
+     ))
+    (list "Title Record" "title" "PDB title record"
+     (concat
+      "TITLE     ${1:TITLE OF THE EXPERIMENT}            "
+      "                                   "
+     ))
+    (list "Compound Record" "compnd" "PDB compound record"
+     (concat
+      "COMPND    MOL_ID: ${1:1};                         "
+      "                                   \nCOMPND   2 MO"
+      "LECULE: ${2:MOLECULE NAME};                       "
+      "                      \nCOMPND   3 CHAIN: ${3:A}; "
+      "                                                  "
+      "         \nCOMPND   4 SYNONYM: ${4:SYNONYM};      "
+      "                                              "
+     ))
+    (list "Source Record" "source" "PDB source record"
+     (concat
+      "SOURCE    MOL_ID: ${1:1};                         "
+      "                                   \nSOURCE   2 OR"
+      "GANISM_SCIENTIFIC: ${2:ORGANISM NAME};            "
+      "                      \nSOURCE   3 ORGANISM_TAXID:"
+      " ${3:TAXID};                                      "
+      "         "
+     ))
+    (list "Atom Record" "atom" "PDB atom record"
+     (concat
+      "ATOM      ${1:1}  ${2:N}   ${3:ALA} ${4:A}   ${5:1"
+      "}      ${6:20.154}   ${7:1.615}  ${8:12.321}  ${9:"
+      "1.00} ${10:11.91}           ${11:N}  "
+     ))
+    (list "HetAtom Record" "hetatm" "PDB hetatm record"
+     (concat
+      "HETATM  ${1:501}  ${2:O}   ${3:HOH} ${4:A}  ${5:77"
+      "}      ${6:22.140}   ${7:2.615}  ${8:13.221}  ${9:"
+      "1.00} ${10:10.00}           ${11:O}  "
+     ))
+    (list "Model Record" "model" "PDB model record with ENDMDL"
+     (concat
+      "MODEL        ${1:1}                               "
+      "                                   \nENDMDL       "
+      "                                                  "
+      "                 "
+     ))
+    (list "Helix Record" "helix" "PDB helix record"
+     (concat
+      "HELIX    ${1:1}   ${2:1} ${3:GLY} ${4:A}   ${5:86}"
+      "  ${6:GLY} ${7:A}   ${8:94}  ${9:1}               "
+      "                    ${10:9}    "
+     ))
+    (list "Sheet Record" "sheet" "PDB sheet record"
+     (concat
+      "SHEET    ${1:1}   ${2:A} ${3:5} ${4:THR} ${5:A} ${"
+      "6:107}  ${7:ARG} ${8:A} ${9:110}  ${10:0}         "
+      "                               "
+     ))
+    (list "SSBOND Record" "ssbond" "PDB disulfide bond record"
+     (concat
+      "SSBOND   ${1:1} ${2:CYS} ${3:A}   ${4:65}    ${5:C"
+      "YS} ${6:A}   ${7:72}                          ${8:"
+      "1555}   ${9:1555}  ${10:2.03}  "
+     ))
+    (list "Crystal Record" "cryst1" "PDB crystal record"
+     (concat
+      "CRYST1   ${1:50.240}   ${2:58.150}   ${3:61.610}  "
+      "${4:90.00}  ${5:90.00}  ${6:90.00} ${7:P 21 21 21}"
+      "    ${8:4}          "
+     ))
+    (list "Connect Record" "conect" "PDB connectivity record"
+     (concat
+      "CONECT    ${1:1}    ${2:2}    ${3:5}              "
+      "                                             "
+     ))
+    (list "TER Record" "ter" "PDB chain terminator record"
+     (concat
+      "TER     ${1:485}      ${2:GLY} ${3:A}  ${4:77}    "
+      "                                                  "
+     ))
+    (list "END Record" "end" "PDB end record"
+     (concat
+      "END                                               "
+      "                              "
+     ))
+    (list "Remark Record" "remark" "PDB remark record"
+     (concat
+      "REMARK   ${1:1} ${2:REFERENCE 1}                  "
+      "                                        "
+     )))
   "PDB record templates from the GROMACS Helper extension.")
+
 
 (defun pdb--render-template (template)
   "Render TEMPLATE, replacing ${N:default} fields with their defaults.
@@ -2916,7 +2959,8 @@ ATOM      4  O   GLY A   1       2.155   1.057   0.000  1.00 20.00           O\n
       (insert str)))
   (let ((insert-end (copy-marker (point))))
     (unless defer-renumber
-      (pdb-renumber-atoms insert-start (point-max) start-serial))
+      (pdb-renumber-atoms insert-start (marker-position insert-end)
+                            start-serial))
     (let ((end (marker-position insert-end)))
       (setq pdb-start-user-region insert-start
             pdb-end-user-region end)
