@@ -27,8 +27,13 @@ Original project page:
 - Tidy records: remove non-protein atoms, hydrogens, HETATM, or
   non-coordinate records; keep C-alpha atoms only; convert ATOM/HETATM;
   convert to poly-ALA/GLY; add an END record.
-- Create amino-acid and DNA/RNA-base templates, and download PDB
-  entries from RCSB over HTTPS.
+- Create amino-acid and nucleotide templates: DNA DA/DC/DG/DT,
+  RNA A/C/G/U, modern prime atom names, DNA/RNA sequence commands,
+  and optional 5'-phosphate control
+  (`pdb-nucleotide-5prime-phosphate`).  Inserted sequences start
+  with an unphosphorylated 5' end by default and end with O3'
+  hydroxyl.
+- Download PDB entries from RCSB over HTTPS.
 - Optional `pdb-tools` transient menu (`C-c C-p`) covering
   renumbering, selection/deletion, tidy/sort, reports, downloads,
   conversion, splitting, and multi-file operations.

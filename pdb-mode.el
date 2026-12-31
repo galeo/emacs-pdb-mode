@@ -153,8 +153,10 @@
      ["Cut back to poly-ALA/GLY"         pdb-tidy-polyalanine  t]
      ["Remove all but ATOM/HETATM records" pdb-tidy-xyz  t])
     ("New ..."
-     ["amino acid(s)"            pdb-new-sequence t]
-     ["DNA/RNA base(s)"       pdb-new-dnaseq t]
+     ["amino acid(s)"        pdb-new-sequence t]
+     ["DNA base(s)"          pdb-new-dnaseq t]
+     ["RNA base(s)"          pdb-new-rnaseq t]
+     ["DNA/RNA single base"  pdb-new-base t]
      ["PDB entry"           pdb-new-pdb t])
     ("Insert Record"
      ["Header" (pdb-insert-template "header") t]
@@ -226,12 +228,7 @@ Paths containing spaces are passed directly; do not shell-quote them.")
     ("T" . "THR")
     ("V" . "VAL")
     ("W" . "TRP")
-    ("Y" . "TYR")
-    ("dA" . "A  ")
-    ("dG" . "G  ")
-    ("dT" . "T  ")
-    ("dU" . "U  ")
-    ("dC" . "C  "))
+    ("Y" . "TYR"))
   "Lookup table to convert single-letter to three-letter amino acid codes.")
 
 (defconst pdb-record-lookup
@@ -347,59 +344,178 @@ ATOM      1  OH  TYR A   1      -6.173  -1.228  -1.413  1.00 20.00           O\n
 	 "ATOM      1  CB  VAL A   1      -0.504  -0.802  -1.214  1.00 20.00           C
 ATOM      1  CG1 VAL A   1       0.110  -2.194  -1.227  1.00 20.00           C
 ATOM      1  CG2 VAL A   1      -2.023  -0.883  -1.206  1.00 20.00           C\n")
-	("A  " .
-	 "ATOM      1  N9  A   A   1       0.213   0.660   1.287  1.00 20.00
-ATOM      2  C4  A   A   1       0.250   2.016   1.509  1.00 20.00
-ATOM      3  N3  A   A   1       0.016   2.995   0.619  1.00 20.00
-ATOM      4  C2  A   A   1       0.142   4.189   1.194  1.00 20.00
-ATOM      5  N1  A   A   1       0.451   4.493   2.459  1.00 20.00
-ATOM      6  C6  A   A   1       0.681   3.485   3.329  1.00 20.00
-ATOM      7  N6  A   A   1       0.990   3.787   4.592  1.00 20.00
-ATOM      8  C5  A   A   1       0.579   2.170   2.844  1.00 20.00
-ATOM      9  N7  A   A   1       0.747   0.934   3.454  1.00 20.00
-ATOM     10  C8  A   A   1       0.520   0.074   2.491  1.00 20.00\n")
-	("C  " .
-	 "ATOM      1  N1  C   A   1       0.212   0.668   1.294  1.00 20.00
-ATOM      2  C6  C   A   1       0.193  -0.043   2.462  1.00 20.00
-ATOM      3  C2  C   A   1       0.374   2.055   1.315  1.00 20.00
-ATOM      4  O2  C   A   1       0.388   2.673   0.240  1.00 20.00
-ATOM      5  N3  C   A   1       0.511   2.687   2.504  1.00 20.00
-ATOM      6  C4  C   A   1       0.491   1.984   3.638  1.00 20.00
-ATOM      7  N4  C   A   1       0.631   2.649   4.788  1.00 20.00
-ATOM      8  C5  C   A   1       0.328   0.569   3.645  1.00 20.00\n")
-	("G  " .
-	 "ATOM      1  N9  G   A   1       0.214   0.659   1.283  1.00 20.00
-ATOM      2  C4  G   A   1       0.254   2.014   1.509  1.00 20.00
-ATOM      3  N3  G   A   1       0.034   2.979   0.591  1.00 20.00
-ATOM      4  C2  G   A   1       0.142   4.190   1.110  1.00 20.00
-ATOM      5  N2  G   A   1      -0.047   5.269   0.336  1.00 20.00
-ATOM      6  N1  G   A   1       0.444   4.437   2.427  1.00 20.00
-ATOM      7  C6  G   A   1       0.676   3.459   3.389  1.00 20.00
-ATOM      8  O6  G   A   1       0.941   3.789   4.552  1.00 20.00
-ATOM      9  C5  G   A   1       0.562   2.154   2.846  1.00 20.00
-ATOM     10  N7  G   A   1       0.712   0.912   3.448  1.00 20.00
-ATOM     11  C8  G   A   1       0.498   0.057   2.485  1.00 20.00\n")
-	("T  " .
-	 "ATOM      1  N1  T   A   1       0.214   0.668   1.296  1.00 20.00
-ATOM      2  C6  T   A   1       0.171  -0.052   2.470  1.00 20.00
-ATOM      3  C2  T   A   1       0.374   2.035   1.303  1.00 20.00
-ATOM      4  O2  T   A   1       0.416   2.705   0.284  1.00 20.00
-ATOM      5  N3  T   A   1       0.483   2.592   2.553  1.00 20.00
-ATOM      6  C4  T   A   1       0.449   1.933   3.767  1.00 20.00
-ATOM      7  O4  T   A   1       0.560   2.568   4.812  1.00 20.00
-ATOM      8  C5  T   A   1       0.279   0.500   3.685  1.00 20.00
-ATOM      9  C5A T   A   1       0.231  -0.299   4.949  1.00 20.00\n")
-	("U  " .
-	 "ATOM      5  N1  U   A   1       0.212   0.676   1.281  1.00 20.00
-ATOM      6  C6  U   A   1       0.195  -0.023   2.466  1.00 20.00
-ATOM      7  C2  U   A   1       0.370   2.048   1.265  1.00 20.00
-ATOM      8  O2  U   A   1       0.390   2.698   0.235  1.00 20.00
-ATOM      9  N3  U   A   1       0.505   2.629   2.502  1.00 20.00
-ATOM     11  C4  U   A   1       0.497   1.990   3.725  1.00 20.00
-ATOM     12  O4  U   A   1       0.629   2.653   4.755  1.00 20.00
-ATOM     13  C5  U   A   1       0.329   0.571   3.657  1.00 20.00\n"))
-  "Lookup table to access side-chain PDB coordinates.
-For amino acids from their three-letter code.")
+)
+  "Lookup table of amino-acid fragment coordinates keyed by code.")
+
+
+(defcustom pdb-nucleotide-5prime-phosphate nil
+  "When non-nil, start inserted DNA/RNA sequences with 5'-phosphate."
+  :type 'boolean
+  :group 'pdb)
+
+(defconst pdb-nucleotide-specs
+  '(("DA" " DA" dna "A")
+    ("DC" " DC" dna "C")
+    ("DG" " DG" dna "G")
+    ("DT" " DT" dna "T")
+    ("A" "  A" rna "A")
+    ("C" "  C" rna "C")
+    ("G" "  G" rna "G")
+    ("U" "  U" rna "U"))
+  "Nucleotide specifications as (CODE RESNAME SUGAR BASE).
+DNA codes use DA/DC/DG/DT with deoxyribose; RNA codes use
+A/C/G/U with ribose.")
+
+(defconst pdb-nucleotide-base-atoms
+  '(("A" ("N9" 0.213 0.660 1.287)
+      ("C4" 0.250 2.016 1.509)
+      ("N3" 0.016 2.995 0.619)
+      ("C2" 0.142 4.189 1.194)
+      ("N1" 0.451 4.493 2.459)
+      ("C6" 0.681 3.485 3.329)
+      ("N6" 0.990 3.787 4.592)
+      ("C5" 0.579 2.170 2.844)
+      ("N7" 0.747 0.934 3.454)
+      ("C8" 0.520 0.074 2.491))
+    ("C" ("N1" 0.212 0.668 1.294)
+      ("C6" 0.193 -0.043 2.462)
+      ("C2" 0.374 2.055 1.315)
+      ("O2" 0.388 2.673 0.240)
+      ("N3" 0.511 2.687 2.504)
+      ("C4" 0.491 1.984 3.638)
+      ("N4" 0.631 2.649 4.788)
+      ("C5" 0.328 0.569 3.645))
+    ("G" ("N9" 0.214 0.659 1.283)
+      ("C4" 0.254 2.014 1.509)
+      ("N3" 0.034 2.979 0.591)
+      ("C2" 0.142 4.190 1.110)
+      ("N2" -0.047 5.269 0.336)
+      ("N1" 0.444 4.437 2.427)
+      ("C6" 0.676 3.459 3.389)
+      ("O6" 0.941 3.789 4.552)
+      ("C5" 0.562 2.154 2.846)
+      ("N7" 0.712 0.912 3.448)
+      ("C8" 0.498 0.057 2.485))
+    ("T" ("N1" 0.214 0.668 1.296)
+      ("C6" 0.171 -0.052 2.470)
+      ("C2" 0.374 2.035 1.303)
+      ("O2" 0.416 2.705 0.284)
+      ("N3" 0.483 2.592 2.553)
+      ("C4" 0.449 1.933 3.767)
+      ("O4" 0.560 2.568 4.812)
+      ("C5" 0.279 0.500 3.685)
+      ("C7" 0.231 -0.299 4.949))
+    ("U" ("N1" 0.212 0.676 1.281)
+      ("C6" 0.195 -0.023 2.466)
+      ("C2" 0.370 2.048 1.265)
+      ("O2" 0.390 2.698 0.235)
+      ("N3" 0.505 2.629 2.502)
+      ("C4" 0.497 1.990 3.725)
+      ("O4" 0.629 2.653 4.755)
+      ("C5" 0.329 0.571 3.657)))
+  "Nucleotide base atom coordinates keyed by base letter.")
+
+(defconst pdb-nucleotide-phosphate-atoms
+  '(("P" 0.224 -4.365 2.383)
+    ("OP1" 1.336 -3.982 3.290)
+    ("OP2" 0.278 -5.664 1.666))
+  "Internal phosphate atom coordinates for nucleotide templates.")
+
+(defconst pdb-nucleotide-terminal-phosphate-atoms
+  (append pdb-nucleotide-phosphate-atoms
+          '(("OP3" -0.700 -4.400 3.300)))
+  "Terminal 5'-phosphate atom coordinates for nucleotide templates.")
+
+(defconst pdb-nucleotide-sugar-atoms
+  `((dna
+     ("O5'" 0.042 -3.205 1.307)
+     ("C5'" -1.014 -3.256 0.347)
+     ("C4'" -0.913 -2.083 -0.600)
+     ("O4'" -1.127 -0.853 0.133)
+     ("C3'" 0.445 -1.932 -1.287)
+     ("O3'" 0.272 -1.450 -2.624)
+     ("C2'" 1.149 -0.891 -0.438)
+     ("C1'" 0.000 0.000 0.000))
+    (rna
+     ("O5'" 0.042 -3.205 1.307)
+     ("C5'" -1.014 -3.256 0.347)
+     ("C4'" -0.913 -2.083 -0.600)
+     ("O4'" -1.127 -0.853 0.133)
+     ("C3'" 0.445 -1.932 -1.287)
+     ("O3'" 0.272 -1.450 -2.624)
+     ("C2'" 1.149 -0.891 -0.438)
+     ("O2'" 2.000 -0.400 -0.200)
+     ("C1'" 0.000 0.000 0.000)))
+  "Nucleotide sugar atom coordinates for DNA and RNA templates.")
+
+(defun pdb--nucleotide-spec (input)
+  "Return (RESNAME SUGAR-CLASS BASE) for INPUT nucleotide code.
+Accepts DNA codes DA/DC/DG/DT, RNA codes A/C/G/U, and T as DT."
+  (let* ((key (upcase (string-trim input)))
+         (spec (or (assoc-string key pdb-nucleotide-specs)
+                   (and (equal key "T")
+                        (assoc-string "DT" pdb-nucleotide-specs)))))
+    (unless spec
+      (user-error "ERROR[PDB]: Unknown nucleotide type %s" input))
+    (cdr spec)))
+
+(defun pdb--nucleotide-element (name)
+  "Return the element symbol for nucleotide atom NAME."
+  (let ((trimmed (string-trim name)))
+    (string (upcase (aref trimmed 0)))))
+
+(defun pdb--format-nucleotide-atom
+    (serial atom-name res-name resseq x y z)
+  "Format one nucleotide ATOM record as a PDB line."
+  (concat
+   "ATOM  "
+   (format "%5d" serial)
+   " "
+   " "
+   (format "%-3s" atom-name)
+   " "
+   res-name
+   " "
+   "A"
+   (format "%4d" resseq)
+   " "
+   "   "
+   (format "%8.3f" x)
+   (format "%8.3f" y)
+   (format "%8.3f" z)
+   (format "%6.2f" 1.0)
+   (format "%6.2f" 20.0)
+   "      "
+   "    "
+   (format "%2s" (pdb--nucleotide-element atom-name))
+   "  \n"))
+
+(defun pdb--nucleotide-residue-text (spec resseq terminal)
+  "Return PDB ATOM lines for nucleotide SPEC at RESSEQ.
+TERMINAL may be `five-prime' to omit 5'-phosphate atoms,
+`five-prime-phosphate' to insert a terminal 5'-phosphate, or nil
+for an internal 5'-phosphorylated residue."
+  (let* ((res-name (nth 0 spec))
+         (sugar-class (nth 1 spec))
+         (base (nth 2 spec))
+         (phosphate (pcase terminal
+                      ('five-prime nil)
+                      ('five-prime-phosphate
+                       pdb-nucleotide-terminal-phosphate-atoms)
+                      (_ pdb-nucleotide-phosphate-atoms)))
+         (sugar (cdr (assq sugar-class pdb-nucleotide-sugar-atoms)))
+         (base-atoms (cdr (assoc base pdb-nucleotide-base-atoms)))
+         (atoms (append phosphate sugar base-atoms))
+         (serial 1)
+         (out ""))
+    (dolist (atom atoms)
+      (setq out (concat
+                 out
+                 (pdb--format-nucleotide-atom
+                  serial (nth 0 atom) res-name resseq
+                  (nth 1 atom) (nth 2 atom) (nth 3 atom)))
+            serial (1+ serial)))
+    out))
 
 
 ;; Set up font lock
@@ -2811,47 +2927,41 @@ ATOM      4  O   GLY A   1       2.155   1.057   0.000  1.00 20.00           O\n
   (setq pdb-test-number (+ pdb-test-number 1))))
 
 (defun pdb-new-base (pdb-test-number pdb-test-string
-                      &optional defer-renumber)
-  "Insert base"
-  (interactive "nResidue number: \nsBase type (A/C/G/T/U): ")
-  (let* ((input (upcase (string-trim pdb-test-string)))
-         (resname (cdr (assoc-string (concat "d" input)
-                                     pdb-amino-lookup))))
-    (unless (and resname
-                 (assoc-string resname pdb-record-lookup))
-      (user-error "ERROR[PDB]: Unknown base type %s" pdb-test-string))
-    (setq pdb-test-string resname))
-  (let* ((insert-start (line-beginning-position))
+                      &optional defer-renumber terminal)
+  "Insert a DNA or RNA nucleotide residue.
+PDB-TEST-STRING accepts DNA codes DA/DC/DG/DT or RNA codes
+A/C/G/U; T is accepted as an alias for DT.  With a prefix argument,
+insert a 5'-terminal unphosphorylated residue.  Optional TERMINAL
+may be `five-prime', `five-prime-phosphate', or nil for an internal
+residue."
+  (interactive
+   (let ((number (read-number "Residue number: "))
+         (kind (read-string
+                "Base type (DNA: DA/DC/DG/DT; RNA: A/C/G/U): ")))
+     (list number kind nil
+           (when current-prefix-arg 'five-prime))))
+  (let* ((spec (pdb--nucleotide-spec pdb-test-string))
+         (res-name (nth 0 spec))
+         (text (pdb--nucleotide-residue-text spec pdb-test-number terminal))
+         (insert-start (line-beginning-position))
          (start-serial
           (unless defer-renumber
             (1+ (pdb--previous-atom-serial insert-start)))))
     (goto-char insert-start)
     (setq pdb-start-user-region insert-start)
-  (let ((str
-	      "ATOM      1  P   A   A   1       0.224  -4.365   2.383  1.00 20.00
-ATOM      2  O1P A   A   1       1.336  -3.982   3.290  1.00 20.00
-ATOM      3  O2P A   A   1       0.278  -5.664   1.666  1.00 20.00
-ATOM      4  O5* A   A   1       0.042  -3.205   1.307  1.00 20.00
-ATOM      5  C2* A   A   1       1.149  -0.891  -0.438  1.00 20.00
-ATOM      6  C5* A   A   1      -1.014  -3.256   0.347  1.00 20.00
-ATOM      7  C4* A   A   1      -0.913  -2.083  -0.600  1.00 20.00
-ATOM      8  O4* A   A   1      -1.127  -0.853   0.133  1.00 20.00
-ATOM      9  C1* A   A   1       0.000   0.000   0.000  1.00 20.00
-ATOM     10  C3* A   A   1       0.445  -1.932  -1.287  1.00 20.00
-ATOM     11  O3* A   A   1       0.272  -1.450  -2.624  1.00 20.00\n"))
-    (let ((str (concat str (cdr (assoc-string pdb-test-string pdb-record-lookup)))))
-      (insert str)))
-  (let ((insert-end (copy-marker (point))))
-    (unless defer-renumber
-      (pdb-renumber-atoms insert-start (point-max) start-serial))
-    (let ((end (marker-position insert-end)))
-      (setq pdb-start-user-region insert-start
-            pdb-end-user-region end)
-      (pdb-sub-markregion)
-      (pdb-change-type insert-start end pdb-test-string)
-      (pdb-change-residue insert-start end pdb-test-number))
-    (set-marker insert-end nil))
-  (setq pdb-test-number (+ pdb-test-number 1))))
+    (insert text)
+    (let ((insert-end (copy-marker (point))))
+      (unless defer-renumber
+        (pdb-renumber-atoms insert-start (marker-position insert-end)
+                            start-serial))
+      (let ((end (marker-position insert-end)))
+        (setq pdb-start-user-region insert-start
+              pdb-end-user-region end)
+        (pdb-sub-markregion)
+        (pdb-change-type insert-start end res-name)
+        (pdb-change-residue insert-start end pdb-test-number))
+      (set-marker insert-end nil))
+    (setq pdb-test-number (+ pdb-test-number 1))))
 
 (defun pdb-new-sequence (pdb-test-number pdb-test-string)
   "Create dummy residues from sequence.
@@ -2874,24 +2984,66 @@ ignoring anything but standard 20 amino acids."
       (pdb-renumber-atoms insert-start (point-max) start-serial))))
 
 (defun pdb-new-dnaseq (pdb-test-number pdb-test-string)
-  "Create dummy DNA/RNA bases from sequence.
-
+  "Create dummy DNA bases from sequence.
 Reads in start number and a single letter code sequence,
-ignoring anything but A/C/G/T/U bases."
+ignoring anything but standard DNA bases A/C/G/T."
   (interactive
    "nNumber of first residue: \nsInput sequence (single letter): ")
   (let* ((i 0)
          (insert-start (line-beginning-position))
-        (start-serial (1+ (pdb--previous-atom-serial insert-start)))
-        (inserted nil))
+         (insert-end (copy-marker (point) t))
+         (start-serial (1+ (pdb--previous-atom-serial insert-start)))
+         (inserted nil)
+         (mapping '(("A" . "DA") ("C" . "DC")
+                    ("G" . "DG") ("T" . "DT"))))
     (while (< i (length pdb-test-string))
       (let ((str (upcase (substring pdb-test-string i (1+ i)))))
-        (when (string-match (rx (any "ACGTU")) str)
-          (pdb-new-base (+ pdb-test-number i) str t)
-          (setq inserted t)))
+        (when (string-match (rx (any "ACGT")) str)
+          (let ((code (cdr (assoc str mapping)))
+                (terminal nil))
+            (unless inserted
+              (setq terminal
+                    (if pdb-nucleotide-5prime-phosphate
+                        'five-prime-phosphate
+                      'five-prime)))
+            (pdb-new-base (+ pdb-test-number i) code t terminal)
+            (setq inserted t))))
       (setq i (1+ i)))
     (when inserted
-      (pdb-renumber-atoms insert-start (point-max) start-serial))))
+      (pdb-renumber-atoms insert-start (marker-position insert-end)
+                          start-serial))
+    (set-marker insert-end nil)))
+
+(defun pdb-new-rnaseq (pdb-test-number pdb-test-string)
+  "Create dummy RNA bases from sequence.
+Reads in start number and a single letter code sequence,
+ignoring anything but standard RNA bases A/C/G/U."
+  (interactive
+   "nNumber of first residue: \nsInput sequence (single letter): ")
+  (let* ((i 0)
+         (insert-start (line-beginning-position))
+         (insert-end (copy-marker (point) t))
+         (start-serial (1+ (pdb--previous-atom-serial insert-start)))
+         (inserted nil)
+         (mapping '(("A" . "A") ("C" . "C")
+                    ("G" . "G") ("U" . "U"))))
+    (while (< i (length pdb-test-string))
+      (let ((str (upcase (substring pdb-test-string i (1+ i)))))
+        (when (string-match (rx (any "ACGU")) str)
+          (let ((code (cdr (assoc str mapping)))
+                (terminal nil))
+            (unless inserted
+              (setq terminal
+                    (if pdb-nucleotide-5prime-phosphate
+                        'five-prime-phosphate
+                      'five-prime)))
+            (pdb-new-base (+ pdb-test-number i) code t terminal)
+            (setq inserted t))))
+      (setq i (1+ i)))
+    (when inserted
+      (pdb-renumber-atoms insert-start (marker-position insert-end)
+                          start-serial))
+    (set-marker insert-end nil)))
 
 (defun pdb-change-mutate (pdb-test-string)
   "Mutate current residue.
