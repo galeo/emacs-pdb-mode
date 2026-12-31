@@ -667,6 +667,13 @@ For amino acids from their three-letter code.")
     ("END" . pdb-bookkeeping-face))
   "Face used for each PDB record category.")
 
+(defvar pdb--record-face-table
+  (let ((table (make-hash-table :test #'equal)))
+    (dolist (entry pdb-record-category-faces)
+      (puthash (car entry) (cdr entry) table))
+    table)
+  "Hash table mapping PDB record names to category faces.")
+
 (defconst pdb-auto-mode-patterns
   (list
    (cons (rx "#" (zero-or-more nonl) "." (or "pdb" "PDB") "."
@@ -796,6 +803,13 @@ For amino acids from their three-letter code.")
     ("ZN" "Zinc" ion "Zinc ion"))
   "Known residue codes with name, class, and description.")
 
+(defvar pdb--residue-info-table
+  (let ((table (make-hash-table :test #'equal)))
+    (dolist (entry pdb-residue-info)
+      (puthash (car entry) entry table))
+    table)
+  "Hash table mapping residue codes to their descriptions.")
+
 (defconst pdb-header-record-names
   '("HEADER" "OBSLTE" "TITLE" "CAVEAT" "COMPND" "SOURCE" "KEYWDS"
     "EXPDTA" "AUTHOR" "REVDAT" "SPRSDE" "JRNL")
@@ -867,52 +881,162 @@ For amino acids from their three-letter code.")
 
 (defun pdb--record-face (record)
   "Return the category face symbol for PDB RECORD name."
-  (or (cdr (assoc record pdb-record-category-faces))
+  (or (gethash record pdb--record-face-table)
       'pdb-record-face))
+
+(defun pdb--match-blank-p (group)
+  "Return non-nil if match GROUP is missing or contains only blanks."
+  (let ((beg (match-beginning group))
+        (end (match-end group)))
+    (or (null beg)
+        (save-excursion
+          (goto-char beg)
+          (skip-chars-forward " \t" end)
+          (= (point) end)))))
 
 (defun pdb--record-props ()
   "Return face and hover properties for the matched PDB record name."
   (save-match-data
-    (let* ((record (match-string 1))
-           (desc (cdr (assoc record pdb-record-descriptions)))
-           (text (when desc
-                   (concat record "\n\n" desc
-                           (if (member record '("ATOM" "HETATM"))
-                               (concat "\n\nFormat:\n"
-                                       pdb-atom-format-example)
-                             "")))))
-      (let ((face (pdb--record-face record)))
-        (if text
-            (list 'face face 'help-echo text)
-          (list 'face face))))))
+    (list 'face (pdb--record-face (match-string 1))
+          'help-echo (function pdb--help-echo))))
 
-(defun pdb--atom-field-props (group face description)
+(defun pdb--atom-field-props (group face)
   "Return face and hover properties for atom field GROUP."
   (save-match-data
-    (let ((value (string-trim (match-string group))))
-      (when (not (string-empty-p value))
-        (list 'face face
-              'help-echo (concat "PDB Atom Field\n\n" description
-                                 "\nValue: " value))))))
+    (unless (pdb--match-blank-p group)
+      (list 'face face 'help-echo (function pdb--help-echo)))))
 
 (defun pdb--residue-props (group)
   "Return residue-class face and hover properties for GROUP."
   (save-match-data
-    (let ((code (upcase (string-trim (match-string group)))))
-      (when (not (string-empty-p code))
-        (let* ((info (assoc code pdb-residue-info))
-               (type (or (nth 2 info) 'other))
-               (face (intern (format "pdb-residue-%s-face" type)))
-               (label (concat "PDB residue " code
-                              (if info
-                                  (format " (%s)" (nth 1 info))
-                                " (unknown)")))
-               (text (concat "Residue name (columns 18-20)\n\n"
-                             label "\nType: " (symbol-name type)
-                             (if info
-                                 (concat "\n" (nth 3 info))
-                               ""))))
-          (list 'face face 'help-echo text))))))
+    (unless (pdb--match-blank-p group)
+      (let* ((code (upcase (string-trim (match-string group))))
+             (info (gethash code pdb--residue-info-table))
+             (type (or (nth 2 info) 'other))
+             (face (intern (format "pdb-residue-%s-face" type))))
+        (list 'face face 'help-echo (function pdb--help-echo))))))
+
+(defun pdb--record-hover-text (record)
+  "Return hover text for PDB RECORD name."
+  (let ((desc (cdr (assoc record pdb-record-descriptions))))
+    (when desc
+      (concat record "\n\n" desc
+              (if (member record '("ATOM" "HETATM"))
+                  (concat "\n\nFormat:\n" pdb-atom-format-example)
+                "")))))
+
+(defun pdb--residue-hover-text (code)
+  "Return hover text for residue CODE."
+  (let* ((code (upcase (string-trim code)))
+         (info (gethash code pdb--residue-info-table))
+         (type (or (nth 2 info) 'other)))
+    (unless (string-empty-p code)
+      (concat "Residue name (columns 18-20)\n\n"
+              "PDB residue " code
+              (if info
+                  (format " (%s)" (nth 1 info))
+                " (unknown)")
+              "\nType: " (symbol-name type)
+              (if info
+                  (concat "\n" (nth 3 info))
+                "")))))
+
+(defun pdb--hover-field (line start end description)
+  "Return hover text for field START..END in LINE using DESCRIPTION."
+  (let ((safe-end (min end (length line))))
+    (when (< start safe-end)
+      (let ((value (string-trim (substring line start safe-end))))
+        (unless (string-empty-p value)
+          (concat "PDB Atom Field\n\n" description
+                  "\nValue: " value))))))
+
+(defun pdb--atom-or-ter-hover-text (record line col)
+  "Return hover text for ATOM/HETATM/TER field at COL in LINE.
+RECORD is the PDB record name."
+  (let ((terp (equal record "TER")))
+    (cond
+     ((and (>= col 6) (< col 11))
+      (pdb--hover-field
+       line 6 11
+       (if terp
+           "Terminating chain atom serial number (columns 7-11)"
+         "Atom serial number (columns 7-11)")))
+     ((and (>= col 12) (< col 16))
+      (pdb--hover-field line 12 16 "Atom name (columns 13-16)"))
+     ((= col 16)
+      (pdb--hover-field line 16 17
+                        "Alternate location indicator (column 17)"))
+     ((and (>= col 17) (< col 20))
+      (pdb--residue-hover-text (pdb--line-columns line 17 20)))
+     ((= col 21)
+      (pdb--hover-field
+       line 21 22
+       (if terp
+           "Terminating chain identifier (column 22)"
+         "Chain identifier (column 22)")))
+     ((and (>= col 22) (< col 26))
+      (pdb--hover-field
+       line 22 26
+       (if terp
+           "Terminating chain residue number (columns 23-26)"
+         "Residue sequence number (columns 23-26)")))
+     ((= col 26)
+      (pdb--hover-field
+       line 26 27
+       (if terp
+           "Terminating chain insertion code (column 27)"
+         "Insertion code (column 27)")))
+     ((and (>= col 30) (< col 38))
+      (pdb--hover-field
+       line 30 38 "X coordinate in Angstroms (columns 31-38)"))
+     ((and (>= col 38) (< col 46))
+      (pdb--hover-field
+       line 38 46 "Y coordinate in Angstroms (columns 39-46)"))
+     ((and (>= col 46) (< col 54))
+      (pdb--hover-field
+       line 46 54 "Z coordinate in Angstroms (columns 47-54)"))
+     ((and (>= col 54) (< col 60))
+      (pdb--hover-field line 54 60 "Occupancy (columns 55-60)"))
+     ((and (>= col 60) (< col 66))
+      (pdb--hover-field line 60 66 "Temperature factor (columns 61-66)"))
+     ((and (>= col 72) (< col 76))
+      (pdb--hover-field line 72 76 "Segment identifier (columns 73-76)"))
+     ((and (>= col 76) (< col 78))
+      (pdb--hover-field line 76 78 "Element symbol (columns 77-78)"))
+     ((and (>= col 78) (< col 80))
+      (pdb--hover-field line 78 80 "Charge on the atom (columns 79-80)"))
+     (t nil))))
+
+(defun pdb--remark-field-hover-text (line)
+  "Return hover text for REMARK metadata in LINE."
+  (let ((match (string-match
+                (rx "REMARK" (one-or-more " ")
+                    (group (one-or-more (any "0-9"))))
+                line)))
+    (when match
+      (pdb--remark-hover-text
+       (string-to-number (match-string 1 line)) line))))
+
+(defun pdb--help-echo (_window object pos)
+  "Return PDB hover text for buffer OBJECT at POS."
+  (when (bufferp object)
+    (with-current-buffer object
+      (save-excursion
+        (goto-char (min (point-max) (max (point-min) pos)))
+        (let* ((bol (line-beginning-position))
+               (eol (line-end-position))
+               (line (buffer-substring-no-properties bol eol))
+               (record (pdb--line-record line))
+               (col (- (point) bol)))
+          (cond
+           ((< col 6)
+            (pdb--record-hover-text record))
+           ((equal record "REMARK")
+            (when (>= col 6)
+              (pdb--remark-field-hover-text line)))
+           ((member record '("ATOM" "HETATM" "TER"))
+            (pdb--atom-or-ter-hover-text record line col))
+           (t nil)))))))
 
 (defun pdb--remark-missing-extra (line)
   "Return extra hover text for REMARK 465 LINE."
@@ -1000,13 +1124,7 @@ For amino acids from their three-letter code.")
 (defun pdb--remark-props (face)
   "Return FACE and hover properties for the matched REMARK line."
   (save-match-data
-    (let* ((line (buffer-substring-no-properties
-                  (line-beginning-position) (line-end-position)))
-           (number (string-to-number (match-string 2)))
-           (text (pdb--remark-hover-text number line)))
-      (if text
-          (list 'face face 'help-echo text)
-        (list 'face face)))))
+    (list 'face face 'help-echo (function pdb--help-echo))))
 
 (defvar pdb-font-lock-keywords
   `((,(rx bol (group (any "A-Z") (zero-or-more (any "A-Z0-9"))))
@@ -1028,41 +1146,27 @@ For amino acids from their three-letter code.")
           (group (repeat 8 nonl))
           (optional (group (repeat 6 nonl)))
           (optional (group (repeat 6 nonl))))
-      (2 (pdb--atom-field-props 2 'pdb-atom-index-face
-            "Atom serial number (columns 7-11)") nil t)
-      (3 (pdb--atom-field-props 3 'pdb-atom-name-face
-            "Atom name (columns 13-16)") nil t)
-      (4 (pdb--atom-field-props 4 'pdb-altloc-face
-            "Alternate location indicator (column 17)") nil t)
+      (2 (pdb--atom-field-props 2 'pdb-atom-index-face) nil t)
+      (3 (pdb--atom-field-props 3 'pdb-atom-name-face) nil t)
+      (4 (pdb--atom-field-props 4 'pdb-altloc-face) nil t)
       (5 (pdb--residue-props 5) nil t)
-      (6 (pdb--atom-field-props 6 'pdb-chain-face
-            "Chain identifier (column 22)") nil t)
-      (7 (pdb--atom-field-props 7 'pdb-residue-number-face
-            "Residue sequence number (columns 23-26)") nil t)
-      (8 (pdb--atom-field-props 8 'pdb-icode-face
-            "Insertion code (column 27)") nil t)
-      (9 (pdb--atom-field-props 9 'pdb-coordinate-face
-            "X coordinate in Angstroms (columns 31-38)") nil t)
-      (10 (pdb--atom-field-props 10 'pdb-coordinate-face
-             "Y coordinate in Angstroms (columns 39-46)") nil t)
-      (11 (pdb--atom-field-props 11 'pdb-coordinate-face
-             "Z coordinate in Angstroms (columns 47-54)") nil t)
-      (12 (pdb--atom-field-props 12 'pdb-occupancy-face
-             "Occupancy (columns 55-60)") nil t)
-      (13 (pdb--atom-field-props 13 'pdb-bfactor-face
-             "Temperature factor (columns 61-66)") nil t))
+      (6 (pdb--atom-field-props 6 'pdb-chain-face) nil t)
+      (7 (pdb--atom-field-props 7 'pdb-residue-number-face) nil t)
+      (8 (pdb--atom-field-props 8 'pdb-icode-face) nil t)
+      (9 (pdb--atom-field-props 9 'pdb-coordinate-face) nil t)
+      (10 (pdb--atom-field-props 10 'pdb-coordinate-face) nil t)
+      (11 (pdb--atom-field-props 11 'pdb-coordinate-face) nil t)
+      (12 (pdb--atom-field-props 12 'pdb-occupancy-face) nil t)
+      (13 (pdb--atom-field-props 13 'pdb-bfactor-face) nil t))
     (,(rx bol
           (group (or "ATOM  " "HETATM"))
           (repeat 66 nonl)
           (group (repeat 4 nonl))
           (group (repeat 2 nonl))
           (optional (group (repeat 2 nonl))))
-      (2 (pdb--atom-field-props 2 'pdb-segment-face
-            "Segment identifier (columns 73-76)") nil t)
-      (3 (pdb--atom-field-props 3 'pdb-element-face
-            "Element symbol (columns 77-78)") nil t)
-      (4 (pdb--atom-field-props 4 'pdb-charge-face
-            "Charge on the atom (columns 79-80)") nil t))
+      (2 (pdb--atom-field-props 2 'pdb-segment-face) nil t)
+      (3 (pdb--atom-field-props 3 'pdb-element-face) nil t)
+      (4 (pdb--atom-field-props 4 'pdb-charge-face) nil t))
     (,(rx bol
           (group "TER") "   "
           (group (repeat 5 nonl))
@@ -1072,17 +1176,13 @@ For amino acids from their three-letter code.")
           (group nonl)
           (group (repeat 4 nonl))
           (group nonl))
-      (2 (pdb--atom-field-props 2 'pdb-atom-index-face
-            "Terminating chain atom serial number (columns 7-11)")
+      (2 (pdb--atom-field-props 2 'pdb-atom-index-face)
          nil t)
       (3 (pdb--residue-props 3) nil t)
-      (4 (pdb--atom-field-props 4 'pdb-chain-face
-            "Terminating chain identifier (column 22)") nil t)
-      (5 (pdb--atom-field-props 5 'pdb-residue-number-face
-            "Terminating chain residue number (columns 23-26)")
+      (4 (pdb--atom-field-props 4 'pdb-chain-face) nil t)
+      (5 (pdb--atom-field-props 5 'pdb-residue-number-face)
          nil t)
-      (6 (pdb--atom-field-props 6 'pdb-icode-face
-            "Terminating chain insertion code (column 27)") nil t))
+      (6 (pdb--atom-field-props 6 'pdb-icode-face) nil t))
     (,(rx bol (group (or "MODEL" "ENDMDL"))
           (zero-or-more " ")
           (group (one-or-more (any "0-9"))))
@@ -1557,99 +1657,98 @@ The color may be a hex string such as #d2e7dc or an Emacs color name."
   "Return a hierarchical Imenu index for the current PDB buffer.
 The tree maps Model -> Chain -> Residue -> Atom, with Header, Helix,
 and Sheet entries at the top level."
-  (let* ((lines (pdb--buffer-lines))
-         (n (length lines))
-         (i 0)
-         (entries nil)
-         (current-model nil)
-         (current-chain nil)
-         (current-chain-id nil)
-         (current-residue nil)
-         (last-residue-key nil))
-    (while (< i n)
-      (let* ((line (aref lines i))
-             (record (pdb--line-record line))
-             (pos (save-excursion
-                    (goto-char (point-min))
-                    (line-beginning-position (1+ i)))))
-        (cond
-         ((equal record "HEADER")
-          (let ((desc (string-trim
-                       (pdb--line-columns line 6 (length line)))))
-            (push (cons (if (string-empty-p desc)
-                            "Header"
-                          (concat "Header: " desc))
-                        pos)
-                  entries)))
-         ((equal record "MODEL")
-          (let* ((num (string-trim
-                       (pdb--line-columns line 10 14)))
-                 (name (format "Model %s"
-                               (if (string-empty-p num) "?" num)))
-                 (model-entry (cons name nil)))
-            (push model-entry entries)
-            (setq current-model model-entry
+  (save-excursion
+    (goto-char (point-min))
+    (let ((entries nil)
+          (current-model nil)
+          (current-chain nil)
+          (current-chain-id nil)
+          (current-residue nil)
+          (last-residue-key nil))
+      (while (not (eobp))
+        (let* ((bol (line-beginning-position))
+               (eol (line-end-position))
+               (line (buffer-substring-no-properties bol eol))
+               (record (pdb--line-record line))
+               (pos bol))
+          (cond
+           ((equal record "HEADER")
+            (let ((desc (string-trim
+                         (pdb--line-columns line 6 (length line)))))
+              (push (cons (if (string-empty-p desc)
+                              "Header"
+                            (concat "Header: " desc))
+                          pos)
+                    entries)))
+           ((equal record "MODEL")
+            (let* ((num (string-trim
+                         (pdb--line-columns line 10 14)))
+                   (name (format "Model %s"
+                                 (if (string-empty-p num) "?" num)))
+                   (model-entry (cons name nil)))
+              (push model-entry entries)
+              (setq current-model model-entry
+                    current-chain nil
+                    current-chain-id nil
+                    current-residue nil
+                    last-residue-key nil)))
+           ((equal record "ENDMDL")
+            (setq current-model nil
                   current-chain nil
                   current-chain-id nil
                   current-residue nil
-                  last-residue-key nil)))
-         ((equal record "ENDMDL")
-          (setq current-model nil
-                current-chain nil
-                current-chain-id nil
-                current-residue nil
-                last-residue-key nil))
-         ((equal record "HELIX")
-          (let ((id (string-trim
-                     (pdb--line-columns line 7 10))))
-            (push (cons (concat "Helix " id) pos) entries)))
-         ((equal record "SHEET")
-          (let ((strand (string-trim
-                         (pdb--line-columns line 7 10)))
-                (sheet (string-trim
-                        (pdb--line-columns line 11 14))))
-            (push (cons (format "Sheet %s Strand %s" sheet strand)
-                        pos)
-                  entries)))
-         ((member record '("ATOM" "HETATM"))
-          (let* ((chain-id (string-trim
-                            (pdb--line-columns line 21 22)))
-                 (chain-name (if (string-empty-p chain-id)
-                                 "Unknown"
-                               chain-id))
-                 (res-name (string-trim
-                            (pdb--line-columns line 17 20)))
-                 (res-seq (string-trim
-                           (pdb--line-columns line 22 26)))
-                 (atom-name (string-trim
-                             (pdb--line-columns line 12 16)))
-                 (residue-key (concat res-name " " res-seq)))
-            (when (or (null current-chain)
-                      (not (equal chain-id current-chain-id)))
-              (let ((chain-entry
-                     (cons (concat "Chain " chain-name) nil)))
-                (if current-model
-                    (setcdr current-model
-                            (cons chain-entry (cdr current-model)))
-                  (push chain-entry entries))
-                (setq current-chain chain-entry
-                      current-chain-id chain-id
-                      current-residue nil
-                      last-residue-key nil)))
-            (when (not (equal residue-key last-residue-key))
-              (let ((residue-entry (cons residue-key nil)))
-                (setcdr current-chain
-                        (cons residue-entry (cdr current-chain)))
-                (setq current-residue residue-entry
-                      last-residue-key residue-key)))
-            (setcdr current-residue
-                    (cons (cons (if (string-empty-p atom-name)
-                                    "Atom"
-                                  atom-name)
-                                pos)
-                          (cdr current-residue))))))
-        (setq i (1+ i))))
-    (pdb--imenu-reverse-tree entries)))
+                  last-residue-key nil))
+           ((equal record "HELIX")
+            (let ((id (string-trim
+                       (pdb--line-columns line 7 10))))
+              (push (cons (concat "Helix " id) pos) entries)))
+           ((equal record "SHEET")
+            (let ((strand (string-trim
+                           (pdb--line-columns line 7 10)))
+                  (sheet (string-trim
+                          (pdb--line-columns line 11 14))))
+              (push (cons (format "Sheet %s Strand %s" sheet strand)
+                          pos)
+                    entries)))
+           ((member record '("ATOM" "HETATM"))
+            (let* ((chain-id (string-trim
+                              (pdb--line-columns line 21 22)))
+                   (chain-name (if (string-empty-p chain-id)
+                                   "Unknown"
+                                 chain-id))
+                   (res-name (string-trim
+                              (pdb--line-columns line 17 20)))
+                   (res-seq (string-trim
+                             (pdb--line-columns line 22 26)))
+                   (atom-name (string-trim
+                               (pdb--line-columns line 12 16)))
+                   (residue-key (concat res-name " " res-seq)))
+              (when (or (null current-chain)
+                        (not (equal chain-id current-chain-id)))
+                (let ((chain-entry
+                       (cons (concat "Chain " chain-name) nil)))
+                  (if current-model
+                      (setcdr current-model
+                              (cons chain-entry (cdr current-model)))
+                    (push chain-entry entries))
+                  (setq current-chain chain-entry
+                        current-chain-id chain-id
+                        current-residue nil
+                        last-residue-key nil)))
+              (when (not (equal residue-key last-residue-key))
+                (let ((residue-entry (cons residue-key nil)))
+                  (setcdr current-chain
+                          (cons residue-entry (cdr current-chain)))
+                  (setq current-residue residue-entry
+                        last-residue-key residue-key)))
+              (setcdr current-residue
+                      (cons (cons (if (string-empty-p atom-name)
+                                      "Atom"
+                                    atom-name)
+                                  pos)
+                            (cdr current-residue))))))
+          (forward-line 1)))
+      (pdb--imenu-reverse-tree entries))))
 
 (defun pdb--collect-diagnostics ()
   "Return PDB validation issues as (LINE MESSAGE SEVERITY CODE) lists."
