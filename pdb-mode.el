@@ -45,6 +45,43 @@
 ;;; Code:
 
 (require 'easymenu)
+(require 'rx)
+(defconst pdb--re-atom-hetatm
+  (rx bol (or "ATOM  " "HETATM"))
+  "Regexp matching ATOM/HETATM records with spaced ATOM prefix.")
+(defconst pdb--re-atom-hetatm-nospace
+  (rx bol (or "ATOM" "HETATM"))
+  "Regexp matching ATOM/HETATM records without ATOM trailing spaces.")
+(defconst pdb--re-atom-hetatm-anisou
+  (rx bol (or "ATOM  " "HETATM" "ANISOU"))
+  "Regexp matching ATOM/HETATM/ANISOU records.")
+(defconst pdb--re-atom-hetatm-anisou-nospace
+  (rx bol (or "ATOM" "HETATM" "ANISOU"))
+  "Regexp matching ATOM/HETATM/ANISOU records without ATOM spaces.")
+(defconst pdb--re-atom-hetatm-anisou-ter
+  (rx bol (or "ATOM" "HETATM" "ANISOU" "TER   "))
+  "Regexp matching coordinate records ending in TER.")
+(defconst pdb--re-atom-hetatm-ter-anisou
+  (rx bol (or "ATOM" "HETATM" "TER   " "ANISOU"))
+  "Regexp matching coordinate and TER records.")
+(defconst pdb--re-atom-hetatm-anisou-ter-nospace
+  (rx bol (or "ATOM" "HETATM" "ANISOU" "TER"))
+  "Regexp matching coordinate records and TER.")
+(defconst pdb--re-atom (rx bol "ATOM") "Regexp matching ATOM record.")
+(defconst pdb--re-hetatm (rx bol "HETATM") "Regexp matching HETATM record.")
+(defconst pdb--re-cryst1 (rx bol "CRYST1") "Regexp matching CRYST1 record.")
+(defconst pdb--re-bol-nonl (rx bol nonl) "Regexp matching one character.")
+(defconst pdb--re-end-word (rx bol "END" word-end)
+  "Regexp matching an END record line.")
+(defconst pdb--number-regexp
+  (rx bos
+      (optional (or "-" "+"))
+      (or (seq (one-or-more (any "0-9"))
+               (optional (seq "." (zero-or-more (any "0-9")))))
+          (seq "." (one-or-more (any "0-9"))))
+      eos)
+  "Regexp matching a signed integer or decimal number.")
+
 
 
 ;; Initialize menu and hooks
@@ -740,24 +777,50 @@ For amino acids from their three-letter code.")
   "PDB records that form the header block.")
 
 (defconst pdb-missing-residue-patterns
-  '("REMARK +465 +MISSING +RESIDUES?"
-    "REMARK +465 +THE +FOLLOWING +RESIDUES? +WERE +NOT +LOCATED"
-    "REMARK +465 +M +RES +C +SSSEQI"
-    "REMARK +465 +MISSING +ATOMS?")
+  (list
+   (rx "REMARK" (one-or-more " ") "465" (one-or-more " ")
+       "MISSING" (one-or-more " ") "RESIDUE" (optional "S"))
+   (rx "REMARK" (one-or-more " ") "465" (one-or-more " ")
+       "THE" (one-or-more " ") "FOLLOWING" (one-or-more " ")
+       "RESIDUE" (optional "S") (one-or-more " ") "WERE"
+       (one-or-more " ") "NOT" (one-or-more " ") "LOCATED")
+   (rx "REMARK" (one-or-more " ") "465" (one-or-more " ") "M"
+       (one-or-more " ") "RES" (one-or-more " ") "C"
+       (one-or-more " ") "SSSEQI")
+   (rx "REMARK" (one-or-more " ") "465" (one-or-more " ")
+       "MISSING" (one-or-more " ") "ATOM" (optional "S")))
   "REMARK 465 patterns that announce missing residues.")
 
 (defconst pdb-missing-residue-detail-regexp
-  "REMARK +465 +\\([A-Z]\\{3\\}\\) +\\([A-Z]\\) +\\([0-9]+\\)"
+  (rx "REMARK" (one-or-more " ") "465" (one-or-more " ")
+      (group (repeat 3 (any "A-Z")))
+      (one-or-more " ")
+      (group (any "A-Z"))
+      (one-or-more " ")
+      (group (one-or-more (any "0-9"))))
   "Regexp matching one REMARK 465 missing-residue detail line.")
 
 (defconst pdb-structural-remark-patterns
-  '(("REMARK +500 +GEOMETRY +AND +STEREOCHEMISTRY"
-     . "geometry and stereochemistry issue")
-    ("REMARK +500 +CLOSE +CONTACTS" . "close contacts issue")
-    ("REMARK +470 +ZERO +OCCUPANCY" . "zero occupancy atoms")
-    ("REMARK +475 +ZERO +OCCUPANCY" . "zero occupancy atom details")
-    ("REMARK +610 +MISSING +HETEROGENS" . "missing heterogens or ligands")
-    ("REMARK +620 +METAL +COORDINATION" . "metal coordination issue"))
+  (list
+   (cons (rx "REMARK" (one-or-more " ") "500" (one-or-more " ")
+             "GEOMETRY" (one-or-more " ") "AND"
+             (one-or-more " ") "STEREOCHEMISTRY")
+         "geometry and stereochemistry issue")
+   (cons (rx "REMARK" (one-or-more " ") "500" (one-or-more " ")
+             "CLOSE" (one-or-more " ") "CONTACTS")
+         "close contacts issue")
+   (cons (rx "REMARK" (one-or-more " ") "470" (one-or-more " ")
+             "ZERO" (one-or-more " ") "OCCUPANCY")
+         "zero occupancy atoms")
+   (cons (rx "REMARK" (one-or-more " ") "475" (one-or-more " ")
+             "ZERO" (one-or-more " ") "OCCUPANCY")
+         "zero occupancy atom details")
+   (cons (rx "REMARK" (one-or-more " ") "610" (one-or-more " ")
+             "MISSING" (one-or-more " ") "HETEROGENS")
+         "missing heterogens or ligands")
+   (cons (rx "REMARK" (one-or-more " ") "620" (one-or-more " ")
+             "METAL" (one-or-more " ") "COORDINATION")
+         "metal coordination issue"))
   "Regexps and messages for structural REMARK records.")
 
 (defun pdb--line-columns (line start end)
@@ -860,7 +923,10 @@ For amino acids from their three-letter code.")
 (defun pdb--remark-resolution-extra (line)
   "Return resolution hover text for a REMARK 2 LINE."
   (let ((match (string-match
-                "RESOLUTION\\. *\\([0-9.]+\\) *ANGSTROMS" line)))
+                (rx "RESOLUTION" "." (zero-or-more " ")
+                    (group (one-or-more (any "0-9.")))
+                    (zero-or-more " ") "ANGSTROMS")
+                line)))
     (when match
       (let* ((value (string-to-number (match-string 1 line)))
              (rating (cond ((<= value 1.5) "Excellent - very high resolution.")
@@ -877,7 +943,11 @@ For amino acids from their three-letter code.")
   "Return refinement hover text for a REMARK 3 LINE."
   (let ((text ""))
     (when (string-match
-           "R +VALUE +[(]WORKING +SET[)] *: *\\([0-9.]+\\)" line)
+           (rx "R" (one-or-more " ") "VALUE" (one-or-more " ")
+               "(WORKING SET)" (zero-or-more " ") ":"
+               (zero-or-more " ")
+               (group (one-or-more (any "0-9."))))
+           line)
       (let* ((value (string-to-number (match-string 1 line)))
              (rating (cond ((<= value 0.15) "Excellent")
                            ((<= value 0.20) "Good")
@@ -887,7 +957,11 @@ For amino acids from their three-letter code.")
                            (format "\n\nR-factor: %.3f\n%s"
                                    value rating)))))
     (when (string-match
-           "R +VALUE +[(]FREE[)] *: *\\([0-9.]+\\)" line)
+           (rx "R" (one-or-more " ") "VALUE" (one-or-more " ")
+               "(FREE)" (zero-or-more " ") ":"
+               (zero-or-more " ")
+               (group (one-or-more (any "0-9."))))
+           line)
       (let ((value (string-to-number (match-string 1 line))))
         (setq text (concat text
                            (format "\n\nR-free: %.3f\n"
@@ -901,7 +975,8 @@ For amino acids from their three-letter code.")
   "Return geometry hover text for REMARK 500 LINE."
   (concat "\n\nGeometry checks: bond lengths/angles, stereochemistry, "
           "and close contacts."
-          (if (string-match "CLOSE +CONTACTS" line)
+          (if (string-match (rx "CLOSE" (one-or-more " ") "CONTACTS")
+                            line)
               "\n\nClose contacts reported; atoms may be too close."
             "")))
 
@@ -929,15 +1004,25 @@ For amino acids from their three-letter code.")
         (list 'face face)))))
 
 (defvar pdb-font-lock-keywords
-  `(("^\\([A-Z][A-Z0-9]*\\)"
+  `((,(rx bol (group (any "A-Z") (zero-or-more (any "A-Z0-9"))))
      (1 (pdb--record-props)))
-    (,(concat
-       "^\\(ATOM  \\|HETATM\\)"
-       "\\(.\\{5\\}\\).\\(.\\{4\\}\\)\\(.\\)\\(.\\{3\\}\\)."
-       "\\(.\\)\\(.\\{4\\}\\)\\(.\\)"
-       ".\\{3\\}"
-       "\\(.\\{8\\}\\)\\(.\\{8\\}\\)\\(.\\{8\\}\\)"
-       "\\(.\\{6\\}\\)?\\(.\\{6\\}\\)?")
+    (,(rx bol
+          (group (or "ATOM  " "HETATM"))
+          (group (repeat 5 nonl))
+          nonl
+          (group (repeat 4 nonl))
+          (group nonl)
+          (group (repeat 3 nonl))
+          nonl
+          (group nonl)
+          (group (repeat 4 nonl))
+          (group nonl)
+          (repeat 3 nonl)
+          (group (repeat 8 nonl))
+          (group (repeat 8 nonl))
+          (group (repeat 8 nonl))
+          (optional (group (repeat 6 nonl)))
+          (optional (group (repeat 6 nonl))))
       (2 (pdb--atom-field-props 2 'pdb-atom-index-face
             "Atom serial number (columns 7-11)") nil t)
       (3 (pdb--atom-field-props 3 'pdb-atom-name-face
@@ -961,18 +1046,27 @@ For amino acids from their three-letter code.")
              "Occupancy (columns 55-60)") nil t)
       (13 (pdb--atom-field-props 13 'pdb-bfactor-face
              "Temperature factor (columns 61-66)") nil t))
-    (,(concat
-       "^\\(ATOM  \\|HETATM\\).\\{66\\}"
-       "\\(.\\{4\\}\\)\\(.\\{2\\}\\)\\(.\\{2\\}\\)?")
+    (,(rx bol
+          (group (or "ATOM  " "HETATM"))
+          (repeat 66 nonl)
+          (group (repeat 4 nonl))
+          (group (repeat 2 nonl))
+          (optional (group (repeat 2 nonl))))
       (2 (pdb--atom-field-props 2 'pdb-segment-face
             "Segment identifier (columns 73-76)") nil t)
       (3 (pdb--atom-field-props 3 'pdb-element-face
             "Element symbol (columns 77-78)") nil t)
       (4 (pdb--atom-field-props 4 'pdb-charge-face
             "Charge on the atom (columns 79-80)") nil t))
-    (,(concat
-       "^\\(TER\\)   \\(.\\{5\\}\\)......\\(.\\{3\\}\\)."
-       "\\(.\\)\\(.\\{4\\}\\)\\(.\\)")
+    (,(rx bol
+          (group "TER") "   "
+          (group (repeat 5 nonl))
+          (repeat 6 nonl)
+          (group (repeat 3 nonl))
+          nonl
+          (group nonl)
+          (group (repeat 4 nonl))
+          (group nonl))
       (2 (pdb--atom-field-props 2 'pdb-atom-index-face
             "Terminating chain atom serial number (columns 7-11)")
          nil t)
@@ -984,14 +1078,24 @@ For amino acids from their three-letter code.")
          nil t)
       (6 (pdb--atom-field-props 6 'pdb-icode-face
             "Terminating chain insertion code (column 27)") nil t))
-    ("^\\(MODEL\\|ENDMDL\\) *\\([0-9]+\\)"
+    (,(rx bol (group (or "MODEL" "ENDMDL"))
+          (zero-or-more " ")
+          (group (one-or-more (any "0-9"))))
      (2 'pdb-model-number-face))
-    ("^\\(HEADER\\|TITLE \\|COMPND\\|SOURCE\\|AUTHOR\\)\\(.*\\)"
+    (,(rx bol (group (or "HEADER" "TITLE " "COMPND" "SOURCE" "AUTHOR"))
+          (group (zero-or-more nonl)))
      (2 'pdb-comment-face))
-    ("^\\(REMARK\\)[ ]+\\([0-9]+\\)[ ]*\\(.*\\)"
+    (,(rx bol (group "REMARK")
+          (one-or-more " ")
+          (group (one-or-more (any "0-9")))
+          (zero-or-more " ")
+          (group (zero-or-more nonl)))
      (2 (pdb--remark-props 'pdb-remark-number-face) nil t)
      (3 (pdb--remark-props 'pdb-comment-face) nil t))
-    ("\\([-+]?[0-9]*\\.?[0-9]+\\)"
+    (,(rx (group (optional (or "-" "+"))
+                 (zero-or-more (any "0-9"))
+                 (optional ".")
+                 (one-or-more (any "0-9"))))
      (1 'pdb-number-face)))
   "Font-lock keywords for `pdb-mode'.")
 
@@ -1058,7 +1162,10 @@ into TEXT."
         (out "")
         (first-beg nil)
         (first-end nil))
-    (while (string-match "\\${\\([0-9]+\\):\\([^}]*\\)}" template start)
+    (while (string-match
+            (rx "$" "{" (group (one-or-more (any "0-9"))) ":"
+                (group (zero-or-more (not (any "}")))) "}")
+            template start)
       (let ((default (match-string 2 template)))
         (setq out (concat out
                          (substring template start
@@ -1611,7 +1718,10 @@ and Sheet entries at the top level."
                             'note "structural-issue")
                       issues)))
             (when (string-match
-                   "REMARK +2 +RESOLUTION\\. *\\([0-9.]+\\) *ANGSTROMS"
+                   (rx "REMARK" (one-or-more " ") "2" (one-or-more " ")
+                       "RESOLUTION" "." (zero-or-more " ")
+                       (group (one-or-more (any "0-9.")))
+                       (zero-or-more " ") "ANGSTROMS")
                    text)
               (let* ((value (string-to-number (match-string 1 text)))
                      (message
@@ -1628,7 +1738,11 @@ and Sheet entries at the top level."
                 (push (list line-no message severity "resolution-info")
                       issues)))
             (when (string-match
-                   "REMARK +3 +R +VALUE +[(]WORKING +SET[)] *: *\\([0-9.]+\\)"
+                   (rx "REMARK" (one-or-more " ") "3"
+                       (one-or-more " ") "R" (one-or-more " ")
+                       "VALUE" (one-or-more " ") "(WORKING SET)"
+                       (zero-or-more " ") ":" (zero-or-more " ")
+                       (group (one-or-more (any "0-9."))))
                    text)
               (let* ((value (string-to-number (match-string 1 text)))
                      (message (format "R-factor: %.3f." value))
@@ -1642,7 +1756,11 @@ and Sheet entries at the top level."
                 (push (list line-no message severity "r-factor-info")
                       issues)))
             (when (string-match
-                   "REMARK +3 +R +VALUE +[(]FREE[)] *: *\\([0-9.]+\\)"
+                   (rx "REMARK" (one-or-more " ") "3"
+                       (one-or-more " ") "R" (one-or-more " ")
+                       "VALUE" (one-or-more " ") "(FREE)"
+                       (zero-or-more " ") ":" (zero-or-more " ")
+                       (group (one-or-more (any "0-9."))))
                    text)
               (let* ((value (string-to-number (match-string 1 text)))
                      (message (format "R-free: %.3f." value)))
@@ -1742,8 +1860,10 @@ and Sheet entries at the top level."
 
 (defun pdb--http-response-ok-p ()
   "Return non-nil if the current buffer starts with an HTTP 2xx status."
-  (string-match-p "^HTTP/[0-9.]+ 2[0-9][0-9]"
-                  (pdb--http-status-line)))
+  (string-match-p
+   (rx bol "HTTP/" (one-or-more (any "0-9.")) " " "2"
+       (repeat 2 (any "0-9")))
+   (pdb--http-status-line)))
 
 (defun pdb--activate-region ()
   (when (marker-position (mark-marker))
@@ -1757,13 +1877,13 @@ and Sheet entries at the top level."
   (beginning-of-line)
   ;; go back to closest non-matching residue
   (while (progn
-	       (re-search-backward "^." nil t)
+	       (re-search-backward pdb--re-bol-nonl nil t)
 	       (cond ((= (point) (point-min))
 		          (goto-char (line-beginning-position))
 		          (setq pdb-start-user-region (line-beginning-position))
 		          nil)
 		         ((not (looking-at
-			            (concat "^\\(ATOM  \\|HETATM\\|ANISOU\\)"
+			            (concat pdb--re-atom-hetatm-anisou
 				                pdb-test-string)))
 		          (setq pdb-start-user-region (+ (line-end-position) 1))
 		          nil)
@@ -1773,14 +1893,14 @@ and Sheet entries at the top level."
   (while
       (progn
 	    (re-search-forward
-         "^\\(ATOM  \\|HETATM\\|ANISOU\\)" (point-max) 1 nil)
+         pdb--re-atom-hetatm-anisou (point-max) 1 nil)
 	    (cond
           ((not (looking-at pdb-test-string))
 		   (progn
 		     ;; roll back to previous matching residue
 		     (goto-char (- (line-beginning-position) 1 ))
 		     (re-search-backward
-              "^\\(ATOM  \\|HETATM\\|ANISOU\\)" nil (point) nil)
+              pdb--re-atom-hetatm-anisou nil (point) nil)
 		     (goto-char (+ 1 (line-end-position))))
 		   nil)
 		  (t))))
@@ -1799,23 +1919,32 @@ and Sheet entries at the top level."
   (if (= 0 (length pdb-test-string))
       (progn
         (goto-char (line-beginning-position))
-        (re-search-forward "^\\(ATOM  \\|HETATM\\|ANISOU\\)" nil t)
+        (re-search-forward pdb--re-atom-hetatm-anisou nil t)
         (setq pdb-test-string
               (buffer-substring (+ (line-beginning-position) 21)
                                 (+ (line-beginning-position) 22)))))
-  (pdb-sub-selectlocal (concat "..............." pdb-test-string)))
+  (pdb-sub-selectlocal
+   (concat (rx (repeat 15 nonl))
+           (regexp-quote pdb-test-string))))
 
 (defun pdb-select-residue  ( )
   "Select current residue"
   (interactive "")
-  (let ((str (concat "..........."
-                     (buffer-substring (+ (line-beginning-position) 17)
-                                       (+ (line-beginning-position) 26)))))
+  (let ((str (concat (rx (repeat 11 nonl))
+                     (regexp-quote
+                      (buffer-substring
+                       (+ (line-beginning-position) 17)
+                       (+ (line-beginning-position) 26))))))
     (pdb-sub-selectlocal str)))
 
 (defun pdb--parse-zone-endpoint (token)
   "Return (CHAIN . RESIDUE) parsed from TOKEN."
-  (let ((regexp "^\\([A-Za-z]\\)?\\([-+]?[0-9]+\\)$"))
+  (let ((regexp
+         (rx bos
+             (optional (group (any "A-Za-z")))
+             (group (optional (or "-" "+"))
+                    (one-or-more (any "0-9")))
+             eos)))
     (unless (string-match regexp token)
       (user-error "ERROR[PDB]: Invalid zone endpoint %s" token))
     (cons (if (match-beginning 1)
@@ -1827,7 +1956,8 @@ and Sheet entries at the top level."
   "Select zone"
   (interactive "sEnter zone ([Chain][Res1] [Chain][Res2]): ")
   (let ((tokens (split-string (string-trim pdb-test-string)
-                              "[ \t]+" t)))
+                              (rx (one-or-more (any " \t")))
+                              t)))
     (unless (= (length tokens) 2)
       (user-error "ERROR[PDB]: Zone needs two endpoints"))
     (let* ((start (pdb--parse-zone-endpoint (nth 0 tokens)))
@@ -1836,16 +1966,20 @@ and Sheet entries at the top level."
            (start-number (cdr start))
            (end-chain (car end))
            (end-number (cdr end))
-           (str (concat "^\\(ATOM  \\|HETATM\\)..............."
-                        start-chain
-                        (format "%4d" start-number))))
+           (str (rx-to-string
+                 `(seq bol (or "ATOM  " "HETATM")
+                       (repeat 15 nonl)
+                       ,start-chain
+                       ,(format "%4d" start-number)))))
       (goto-char (point-min))
       (unless (re-search-forward str nil t)
         (user-error "ERROR[PDB]: Start of zone not found"))
       (setq pdb-start-user-region (line-beginning-position))
-      (setq str (concat "^\\(ATOM  \\|HETATM\\)..............."
-                        end-chain
-                        (format "%4d" end-number)))
+      (setq str (rx-to-string
+                 `(seq bol (or "ATOM  " "HETATM")
+                       (repeat 15 nonl)
+                       ,end-chain
+                       ,(format "%4d" end-number))))
       (goto-char (point-max))
       (unless (re-search-backward str nil t)
         (user-error "ERROR[PDB]: End of zone not found"))
@@ -1857,14 +1991,16 @@ and Sheet entries at the top level."
 (defun pdb-forward-residue  ( )
   "Jump to start of next residue"
   (interactive "")
-  (let ((str (concat "..... ....."
-                     (buffer-substring (+ (line-beginning-position) 17)
-                                       (+ (line-beginning-position) 26)))))
-    (re-search-forward "^\\(ATOM  \\|HETATM\\)" nil t)
+  (let ((str (rx-to-string
+              `(seq (repeat 5 nonl) " " (repeat 5 nonl)
+                    ,(buffer-substring
+                      (+ (line-beginning-position) 17)
+                      (+ (line-beginning-position) 26))))))
+    (re-search-forward pdb--re-atom-hetatm nil t)
     (goto-char (line-beginning-position))
     ;; elisp has no not (regexp) search, so this is complicated
     (while (progn
-	         (re-search-forward "^\\(ATOM  \\|HETATM\\)"
+	         (re-search-forward pdb--re-atom-hetatm
                                 (point-max) (point) nil)
 	         (cond ((not (looking-at str))
 		            (progn
@@ -1877,13 +2013,15 @@ and Sheet entries at the top level."
 (defun pdb-forward-chain  ( )
   "Jump to start of next chain"
   (interactive "")
-  (let ((str (concat "..............."
-                     (buffer-substring (+ (line-beginning-position) 21)
-                                       (+ (line-beginning-position) 22)))))
-    (re-search-forward "^\\(ATOM  \\|HETATM\\)" nil t)
+  (let ((str (rx-to-string
+              `(seq (repeat 15 nonl)
+                    ,(buffer-substring
+                      (+ (line-beginning-position) 21)
+                      (+ (line-beginning-position) 22))))))
+    (re-search-forward pdb--re-atom-hetatm nil t)
     (goto-char (line-beginning-position))
     (while (progn
-	         (re-search-forward "^\\(ATOM  \\|HETATM\\)"
+	         (re-search-forward pdb--re-atom-hetatm
                                 (point-max) (point) nil)
 	         (cond ((not (looking-at str))
 		            (progn
@@ -1899,15 +2037,17 @@ and Sheet entries at the top level."
 (defun pdb-back-residue  ( )
   "Jump to start of current/previous residue."
   (interactive "")
-  (re-search-backward "^\\(ATOM  \\|HETATM\\)" nil t )
-  (let ((str (concat "................."
-                     (buffer-substring (+ (line-beginning-position) 17)
-                                       (+ (line-beginning-position) 26)))))
+  (re-search-backward pdb--re-atom-hetatm nil t )
+  (let ((str (rx-to-string
+              `(seq (repeat 17 nonl)
+                    ,(buffer-substring
+                      (+ (line-beginning-position) 17)
+                      (+ (line-beginning-position) 26))))))
     (while (and
-	        (re-search-backward "^\\(ATOM  \\|HETATM\\)" nil t)
+	        (re-search-backward pdb--re-atom-hetatm nil t)
 	        (looking-at str)))
     (when (not (looking-at str))
-      (re-search-forward "^\\(ATOM  \\|HETATM\\)" nil t 2)))
+      (re-search-forward pdb--re-atom-hetatm nil t 2)))
   (setq pdb-end-user-region (line-beginning-position))
   (goto-char pdb-end-user-region)
   (pdb--activate-region))
@@ -1915,15 +2055,17 @@ and Sheet entries at the top level."
 (defun pdb-back-chain  ( )
   "Jump to start of current/previous chain."
   (interactive "")
-  (re-search-backward "^\\(ATOM  \\|HETATM\\)" nil t )
-  (let ((str (concat "....................."
-                     (buffer-substring (+ (line-beginning-position) 21)
-                                       (+ (line-beginning-position) 22)))))
+  (re-search-backward pdb--re-atom-hetatm nil t )
+  (let ((str (rx-to-string
+              `(seq (repeat 21 nonl)
+                    ,(buffer-substring
+                      (+ (line-beginning-position) 21)
+                      (+ (line-beginning-position) 22))))))
     (while (and
-	        (re-search-backward "^\\(ATOM  \\|HETATM\\)" nil t )
+	        (re-search-backward pdb--re-atom-hetatm nil t )
 	        (looking-at str)))
     (when (not (looking-at str))
-      (re-search-forward "^\\(ATOM  \\|HETATM\\)" nil t 2)))
+      (re-search-forward pdb--re-atom-hetatm nil t 2)))
   (setq pdb-end-user-region (line-beginning-position))
   (goto-char pdb-end-user-region)
   (pdb--activate-region))
@@ -2021,7 +2163,7 @@ and Sheet entries at the top level."
   (interactive "r \nsNumber to add to B-factor: ")
   (pdb-sub-defineregion b e)
   (while (< (point) pdb-end-user-region)
-    (re-search-forward "^\\(ATOM\\|HETATM\\)"
+    (re-search-forward pdb--re-atom-hetatm-nospace
                        pdb-end-user-region 1 nil)
     (cond ((< (point) pdb-end-user-region)
 	       (pdb-sub-pad)
@@ -2038,7 +2180,7 @@ and Sheet entries at the top level."
   (interactive "r \nsNumber to scale B-factor by: ")
   (pdb-sub-defineregion b e)
   (while (< (point) pdb-end-user-region)
-    (re-search-forward "^\\(ATOM\\|HETATM\\)"
+    (re-search-forward pdb--re-atom-hetatm-nospace
                        pdb-end-user-region 1 nil)
     (cond ((< (point) pdb-end-user-region)
 	       (pdb-sub-pad)
@@ -2055,7 +2197,7 @@ and Sheet entries at the top level."
   (interactive "r \nsNumber to increase residue number by: ")
   (pdb-sub-defineregion b e)
   (while (< (point) pdb-end-user-region)
-    (re-search-forward "^\\(ATOM\\|HETATM\\|ANISOU\\|TER   \\)"
+    (re-search-forward pdb--re-atom-hetatm-anisou-ter
                        pdb-end-user-region 1 nil)
     (cond ((< (point) pdb-end-user-region)
 	       (pdb-sub-pad)
@@ -2080,15 +2222,14 @@ and Sheet entries at the top level."
 (defun pdb--parse-number-list (string min-count max-count)
   "Parse whitespace-separated numbers in STRING.
 Require MIN-COUNT to MAX-COUNT numeric tokens."
-  (let* ((tokens (split-string (string-trim string) "[ \t]+" t))
-         (number-regexp
-          "^[-+]?\\(?:[0-9]+\\(?:\\.[0-9]*\\)?\\|\\.[0-9]+\\)$"))
+  (let ((tokens (split-string (string-trim string)
+                              (rx (one-or-more (any " \t"))) t)))
     (unless (and (>= (length tokens) min-count)
                  (<= (length tokens) max-count))
       (user-error "ERROR[PDB]: Expected %d to %d numbers"
                   min-count max-count))
     (dolist (token tokens)
-      (unless (string-match-p number-regexp token)
+      (unless (string-match-p pdb--number-regexp token)
         (user-error "ERROR[PDB]: Invalid number %s" token)))
     (mapcar #'string-to-number tokens)))
 
@@ -2127,7 +2268,7 @@ If 3 numbers given, they apply to x,y and z independently."
     (while
         (and
          (progn
-           (re-search-forward "^\\(ATOM\\|HETATM\\)"
+           (re-search-forward pdb--re-atom-hetatm-nospace
                               pdb-end-user-region 1 nil))
 	     (not
           (progn
@@ -2153,7 +2294,7 @@ If 3 numbers given, they apply to x,y and z independently."
     (while
         (and
          (progn
-		   (re-search-forward "^\\(ATOM\\|HETATM\\)"
+		   (re-search-forward pdb--re-atom-hetatm-nospace
                               pdb-end-user-region 1 nil))
 		     (not
               (progn
@@ -2175,7 +2316,7 @@ If 3 numbers given, they apply to x,y and z independently."
   (if (eq (elt pdb-cell-local 1) 0)
       (call-interactively 'pdb-data-cell))
   (while (< (point) pdb-end-user-region)
-    (re-search-forward "^\\(ATOM\\|HETATM\\)" pdb-end-user-region 1 nil)
+    (re-search-forward pdb--re-atom-hetatm-nospace pdb-end-user-region 1 nil)
     (cond
       ((< (point) pdb-end-user-region)
 	   (pdb-sub-pad)
@@ -2197,7 +2338,7 @@ If 3 numbers given, they apply to x,y and z independently."
   (if (eq (elt pdb-cell-local 1) 0)
       (call-interactively 'pdb-data-cell))
   (while (< (point) pdb-end-user-region)
-    (re-search-forward "^\\(ATOM\\|HETATM\\)" pdb-end-user-region 1 nil)
+    (re-search-forward pdb--re-atom-hetatm-nospace pdb-end-user-region 1 nil)
     (cond ((< (point) pdb-end-user-region)
 	       (pdb-sub-pad)
 	       (let* ((orth
@@ -2218,7 +2359,7 @@ If 3 numbers given, they apply to x,y and z independently."
   (let* ((rm (pdb--parse-number-list rm 9 9)))
     (pdb-sub-defineregion b e)
     (while (< (point) pdb-end-user-region)
-      (re-search-forward "^\\(ATOM\\|HETATM\\)" pdb-end-user-region  1 nil)
+      (re-search-forward pdb--re-atom-hetatm-nospace pdb-end-user-region  1 nil)
       (cond
         ((< (point) pdb-end-user-region)
 	     (pdb-sub-pad)
@@ -2291,7 +2432,7 @@ If 3 numbers given, they apply to x,y and z independently."
     ;; first pass to calculate average
     (pdb-sub-defineregion b e)
     (while (< (point) pdb-end-user-region)
-      (re-search-forward "^\\(ATOM\\|HETATM\\)" pdb-end-user-region  1 nil)
+      (re-search-forward pdb--re-atom-hetatm-nospace pdb-end-user-region  1 nil)
       (cond ((< (point) pdb-end-user-region)
 	         ;; get current xyz
 	         (setq xyz
@@ -2313,7 +2454,7 @@ If 3 numbers given, they apply to x,y and z independently."
     ;; second pass to adjust numbers
     (goto-char pdb-start-user-region)
     (while (< (point) pdb-end-user-region)
-      (re-search-forward "^\\(ATOM\\|HETATM\\)" pdb-end-user-region 1 nil)
+      (re-search-forward pdb--re-atom-hetatm-nospace pdb-end-user-region 1 nil)
       (cond
         ((< (point) pdb-end-user-region)
 	     (pdb-sub-pad)
@@ -2335,7 +2476,7 @@ If 3 numbers given, they apply to x,y and z independently."
   (let ((i (- pdb-start-number 1)))
     (while (and (< (point) pdb-end-user-region)
                 (re-search-forward
-                 "^\\(ATOM\\|HETATM\\|TER   \\|ANISOU\\)"
+                 pdb--re-atom-hetatm-ter-anisou
                  pdb-end-user-region t))
       (unless (string=
                (buffer-substring (line-beginning-position)
@@ -2355,7 +2496,7 @@ If 3 numbers given, they apply to x,y and z independently."
   (let ((i (- pdb-start-number 1)))
     (while (and (< (point) pdb-end-user-region)
                 (re-search-forward
-                 "^\\(ATOM  \\|HETATM\\)"
+                 pdb--re-atom-hetatm
                  pdb-end-user-region t))
       (let ((residue
              (string-trim
@@ -2378,7 +2519,7 @@ If 3 numbers given, they apply to x,y and z independently."
   (while
       (and
        (progn
-		 (re-search-forward "^ATOM" pdb-end-user-region 1 nil))
+		 (re-search-forward pdb--re-atom pdb-end-user-region 1 nil))
 	   (not (progn
 		      (beginning-of-line)
 		      (delete-char 6)
@@ -2393,7 +2534,7 @@ If 3 numbers given, they apply to x,y and z independently."
   (while
       (and
        (progn
-		 (re-search-forward "^HETATM" pdb-end-user-region 1 nil))
+		 (re-search-forward pdb--re-hetatm pdb-end-user-region 1 nil))
 	   (not (progn
 		      (beginning-of-line)
 		      (delete-char 6)
@@ -2405,10 +2546,11 @@ If 3 numbers given, they apply to x,y and z independently."
   (interactive "r")
   (pdb-sub-defineregion b e)
   (while (< (point) pdb-end-user-region)
-    (re-search-forward "^." pdb-end-user-region pdb-end-user-region nil)
+    (re-search-forward pdb--re-bol-nonl
+                       pdb-end-user-region pdb-end-user-region nil)
     (if (and (< (point) pdb-end-user-region)
-             (not (or (looking-at "TOM  .....  CA")
-                      (looking-at "ETATM.....  CA"))))
+             (not (or (looking-at (rx "TOM  " (repeat 5 nonl) "  " "CA"))
+                      (looking-at (rx "ETATM" (repeat 5 nonl) "  " "CA")))))
 	    (progn
 	      (beginning-of-line)
 	      (setq pdb-end-user-region
@@ -2419,13 +2561,16 @@ If 3 numbers given, they apply to x,y and z independently."
 
 (defun pdb-tidy-dehydrogenate (b e)
   "Remove hydrogen atoms."
-  (interactive "r" )
+  (interactive "r")
   (pdb-sub-defineregion b e)
   (let ((end (copy-marker pdb-end-user-region)))
     (unwind-protect
         (progn
           (while (re-search-forward
-                  "^\\(ATOM  \\|HETATM\\)..... .?H.*$" end t)
+                  (rx bol (or "ATOM  " "HETATM")
+                      (repeat 5 nonl) " " (optional nonl) "H"
+                      (zero-or-more nonl) eol)
+                  end t)
             (beginning-of-line)
             (kill-line))
           (setq pdb-end-user-region (marker-position end)))
@@ -2436,31 +2581,31 @@ If 3 numbers given, they apply to x,y and z independently."
   "Add END at the end of the file if it contains coordinates."
   (interactive)
   (goto-char (point-min))
-  (delete-matching-lines "^END\\b")
+  (delete-matching-lines pdb--re-end-word)
   (when (save-excursion
           (goto-char (point-min))
           (re-search-forward
-           "^\\(ATOM\\|HETATM\\|ANISOU\\|TER\\)" nil t))
+           pdb--re-atom-hetatm-anisou-ter-nospace nil t))
     (goto-char (point-max))
     (unless (bolp)
       (insert "\n"))
     (insert "END\n")))
 
-(defun pdb-tidy-polyalanine  (b e)
+(defun pdb-tidy-polyalanine (b e)
   "Reduce to poly-ALA (leave GLY as GLY)."
-  (interactive "r" )
+  (interactive "r")
   (pdb-sub-defineregion b e)
   (let ((end (copy-marker pdb-end-user-region)))
     (unwind-protect
         (progn
-          (while (re-search-forward "^." end t)
+          (while (re-search-forward pdb--re-bol-nonl end t)
             (if (not
                  (looking-at
-                  (concat
-                   "TOM  .....  \\(CA\\|C \\|O \\|N \\|CB\\)  "
-                   "\\(ALA\\|CYS\\|ASP\\|GLU\\|PHE\\|GLY\\|HIS\\|ILE\\|LYS"
-                   "\\|LEU\\|MET\\|ASN\\|PRO\\|GLN\\|ARG\\|SER\\|THR\\|VAL"
-                   "\\|TRP\\|TYR\\)")))
+                  (rx "TOM  " (repeat 5 nonl) "  "
+                      (or "CA" "C " "O " "N " "CB") "  "
+                      (or "ALA" "CYS" "ASP" "GLU" "PHE" "GLY" "HIS"
+                          "ILE" "LYS" "LEU" "MET" "ASN" "PRO" "GLN"
+                          "ARG" "SER" "THR" "VAL" "TRP" "TYR"))))
                 (progn
                   (beginning-of-line)
                   (kill-line))
@@ -2479,30 +2624,34 @@ If 3 numbers given, they apply to x,y and z independently."
   "Delete all non-ATOM/HETATM records."
   (interactive)
   (goto-char (point-min))
-  (delete-non-matching-lines "^\\(ATOM\\|HETATM\\)"))
+  (delete-non-matching-lines pdb--re-atom-hetatm-nospace))
 
 (defun pdb-tidy-alter ()
   "Delete all alternate conformers leaving only A."
   (interactive)
   (goto-char (point-min))
-  (delete-non-matching-lines "^\\(ATOM  \\|HETATM\\)..... ....\\( \\|A\\)"))
+  (delete-non-matching-lines
+   (rx bol (or "ATOM  " "HETATM")
+       (repeat 5 nonl) " " (repeat 4 nonl)
+       (or " " "A"))))
 
 (defun pdb-tidy-amino ()
   "Delete all non-protein records."
   (interactive)
   (goto-char (point-min))
   (delete-non-matching-lines
-   (concat "^\\(ATOM  \\|HETATM\\).......... "
-           "\\(ALA\\|CYS\\|ASP\\|GLU\\|PHE\\|GLY\\|HIS\\|ILE\\|LYS"
-           "\\|LEU\\|MET\\|ASN\\|PRO\\|GLN\\|ARG\\|SER\\|THR\\|VAL"
-           "\\|TRP\\|TYR\\)")))
+   (rx bol (or "ATOM  " "HETATM")
+       (repeat 10 nonl) " "
+       (or "ALA" "CYS" "ASP" "GLU" "PHE" "GLY" "HIS" "ILE" "LYS"
+           "LEU" "MET" "ASN" "PRO" "GLN" "ARG" "SER" "THR" "VAL"
+           "TRP" "TYR"))))
 
 ;; MISCELLANEOUS
 (defun pdb--previous-atom-serial (pos)
   "Return serial of the last ATOM/HETATM before POS, or 0."
   (save-excursion
     (goto-char pos)
-    (if (re-search-backward "^\\(ATOM  \\|HETATM\\)" nil t)
+    (if (re-search-backward pdb--re-atom-hetatm nil t)
         (string-to-number
          (buffer-substring-no-properties
           (+ (line-beginning-position) 6)
@@ -2602,7 +2751,7 @@ ignoring anything but standard 20 amino acids."
         (inserted nil))
     (while (< i (length pdb-test-string))
       (let ((str (upcase (substring pdb-test-string i (1+ i)))))
-        (when (string-match "[ACDEFGHIKLMNPQRSTVWY]" str)
+        (when (string-match (rx (any "ACDEFGHIKLMNPQRSTVWY")) str)
           (pdb-new-residue (+ pdb-test-number i) str t)
           (setq inserted t)))
       (setq i (1+ i)))
@@ -2622,7 +2771,7 @@ ignoring anything but standard 4 bases."
         (inserted nil))
     (while (< i (length pdb-test-string))
       (let ((str (upcase (substring pdb-test-string i (1+ i)))))
-        (when (string-match "[ACGT]" str)
+        (when (string-match (rx (any "ACGT")) str)
           (pdb-new-base (+ pdb-test-number i) str t)
           (setq inserted t)))
       (setq i (1+ i)))
@@ -2638,7 +2787,7 @@ Replaces residue with new one and r/t's onto N-CA-C."
       (error "ERROR[PDB]: Sequence is required"))
   (pdb-select-residue)
   (pdb-back-residue)
-  (re-search-forward "^ATOM  .....  N ")
+  (re-search-forward (rx bol "ATOM  " (repeat 5 nonl) "  N "))
   (let ((start-point (line-beginning-position))
 	    (_pdb-test-string2 (cdr (assoc-string pdb-test-string pdb-amino-lookup)))
 	    (ntrue
@@ -2648,13 +2797,13 @@ Replaces residue with new one and r/t's onto N-CA-C."
 	    (iresn (string-to-number
                 (buffer-substring (+ (line-beginning-position) 22)
                                   (+ (line-beginning-position) 26)))))
-    (re-search-forward "^ATOM  .....  CA")
+    (re-search-forward (rx bol "ATOM  " (repeat 5 nonl) "  CA"))
     (let ((atrue
             (pdb--atom-xyz-at-bol (line-beginning-position))))
-      (re-search-forward "^ATOM  .....  C ")
+      (re-search-forward (rx bol "ATOM  " (repeat 5 nonl) "  C "))
       (let ((ctrue
               (pdb--atom-xyz-at-bol (line-beginning-position))))
-	    (re-search-forward "^ATOM  .....  O ")
+	    (re-search-forward (rx bol "ATOM  " (repeat 5 nonl) "  O "))
 	    (let ((otrue
                 (pdb--atom-xyz-at-bol (line-beginning-position))))
 	      (let* ((an1 (list (- (elt ntrue 0) (elt atrue 0))
@@ -2699,7 +2848,7 @@ Replaces residue with new one and r/t's onto N-CA-C."
 	        (pdb-change-residue (mark)  (point) iresn)
 	        (pdb-change-chain  (mark) (point) chain)
 	        (goto-char start-point)
-	        (re-search-forward "^ATOM  .....  N ")
+	        (re-search-forward (rx bol "ATOM  " (repeat 5 nonl) "  N "))
 	        (delete-region (+ (line-beginning-position) 30)
                            (+ (line-beginning-position) 54))
 	        (goto-char  (+ (line-beginning-position) 30))
@@ -2707,7 +2856,7 @@ Replaces residue with new one and r/t's onto N-CA-C."
                             (elt ntrue 0)
                             (elt ntrue 1)
                             (elt ntrue 2)))
-	        (re-search-forward "^ATOM  .....  CA")
+	        (re-search-forward (rx bol "ATOM  " (repeat 5 nonl) "  CA"))
 	        (delete-region (+ (line-beginning-position) 30)
                            (+ (line-beginning-position) 54))
 	        (goto-char  (+ (line-beginning-position) 30))
@@ -2715,7 +2864,7 @@ Replaces residue with new one and r/t's onto N-CA-C."
                             (elt atrue 0)
                             (elt atrue 1)
                             (elt atrue 2)))
-	        (re-search-forward "^ATOM  .....  C ")
+	        (re-search-forward (rx bol "ATOM  " (repeat 5 nonl) "  C "))
 	        (delete-region (+ (line-beginning-position) 30)
                            (+ (line-beginning-position) 54))
 	        (goto-char  (+ (line-beginning-position) 30))
@@ -2723,7 +2872,7 @@ Replaces residue with new one and r/t's onto N-CA-C."
                             (elt ctrue 0)
                             (elt ctrue 1)
                             (elt ctrue 2)))
-	        (re-search-forward "^ATOM  .....  O ")
+	        (re-search-forward (rx bol "ATOM  " (repeat 5 nonl) "  O "))
 	        (delete-region (+ (line-beginning-position) 30)
                            (+ (line-beginning-position) 54))
 	        (goto-char  (+ (line-beginning-position) 30))
@@ -2753,13 +2902,12 @@ Replaces residue with new one and r/t's onto N-CA-C."
 (defun pdb-data-cell (pdb-test-string)
   "Define unit cell."
   (interactive "sPlease define unit cell (6 numbers, space delimited): ")
-  (let ((tokens (split-string (string-trim pdb-test-string) "[ \t]+" t))
-        (number-regexp
-         "^[-+]?\\(?:[0-9]+\\(?:\\.[0-9]*\\)?\\|\\.[0-9]+\\)$"))
+  (let ((tokens (split-string (string-trim pdb-test-string)
+                              (rx (one-or-more (any " \t"))) t)))
     (unless (= (length tokens) 6)
       (user-error "ERROR[PDB]: Exactly 6 numbers required"))
     (dolist (token tokens)
-      (unless (string-match-p number-regexp token)
+      (unless (string-match-p pdb--number-regexp token)
         (user-error "ERROR[PDB]: Invalid number %s" token)))
     (let ((cell (mapcar #'string-to-number tokens)))
       (unless (pdb--valid-cell-p cell)
@@ -2771,9 +2919,9 @@ Replaces residue with new one and r/t's onto N-CA-C."
   ;; Write new or replace old CRYST1 record
   (save-excursion
     (goto-char (point-min))
-    (if (re-search-forward "^CRYST1" nil t 1)
-	    (progn (goto-char (line-beginning-position))
-	           (kill-line)))
+    (if (re-search-forward pdb--re-cryst1 nil t 1)
+        (progn (goto-char (line-beginning-position))
+               (kill-line)))
     (insert
      (concat "CRYST1"
              (format "%9.3f%9.3f%9.3f%7.2f%7.2f%7.2f %-s"
@@ -2842,11 +2990,11 @@ Replaces residue with new one and r/t's onto N-CA-C."
     (cond ((< start 30)
 	       (if (> start 15)
 	           (re-search-forward
-                "^\\(ATOM\\|HETATM\\|ANISOU\\|TER   \\)" nil 1 nil)
+                pdb--re-atom-hetatm-anisou-ter nil 1 nil)
 	         (re-search-forward
-              "^\\(ATOM\\|HETATM\\|ANISOU\\)" nil 1 nil)))
+              pdb--re-atom-hetatm-anisou-nospace nil 1 nil)))
 	      ((> start 29)
-	       (re-search-forward "^\\(ATOM\\|HETATM\\)" nil 1 nil)))
+	       (re-search-forward pdb--re-atom-hetatm-nospace nil 1 nil)))
     (cond ((< (point) pdb-end-user-region)
 	       (pdb-sub-change2 pdb-test-string start length)))))
 
@@ -3067,7 +3215,7 @@ Replaces residue with new one and r/t's onto N-CA-C."
   "Return the body of the HTTP response in the current buffer."
   (save-excursion
     (goto-char (point-min))
-    (if (re-search-forward "\r?\n\r?\n" nil t)
+    (if (re-search-forward (rx (optional "\r") "\n" (optional "\r") "\n") nil t)
         (buffer-substring-no-properties (point) (point-max))
       (buffer-substring-no-properties (point-min) (point-max)))))
 
@@ -3111,7 +3259,9 @@ FILE-NAME is assigned as the target buffer file name."
   (let* ((id (string-trim id))
          (code (downcase id)))
     (unless (and (= (length code) 4)
-                 (string-match-p "^[a-z0-9]+$" code))
+                 (string-match-p
+                  (rx bos (one-or-more (any "a-z0-9")) eos)
+                  code))
       (user-error
        "ERROR[PDB]: PDB ID must be 4 alphanumeric characters"))
     (let* ((view-read-only nil)
@@ -3259,18 +3409,20 @@ C-c C-v validates the buffer; Flymake validation is controlled by
            (save-excursion
              (goto-char (point-min))
              (if (re-search-forward
-                  "^\\(ATOM  \\|HETATM\\|ANISOU\\)" nil t)
+                  pdb--re-atom-hetatm-anisou nil t)
                  (line-beginning-position)
                (point-max)))))
       (goto-char (point-min))
-      (when (re-search-forward "^CRYST1" limit t)
+      (when (re-search-forward pdb--re-cryst1 limit t)
       (let* ((bol (line-beginning-position))
              (eol (line-end-position))
              (numeric (buffer-substring
                        (+ bol 6)
                        (min (+ bol 54) eol)))
              (tokens nil))
-        (when (string-match "[0-9].*[0-9]" numeric)
+        (when (string-match
+               (rx (any "0-9") (zero-or-more nonl) (any "0-9"))
+               numeric)
           (setq tokens (split-string (match-string 0 numeric)))
           (when (>= (length tokens) 6)
             (let ((cell
