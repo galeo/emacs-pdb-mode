@@ -41,6 +41,10 @@ undo 都可正常使用。该模式还支持可选的外部 `pdb-tools` 集成�
   TITLE、COMPND、SOURCE、ATOM、HETATM、MODEL/ENDMDL、HELIX、SHEET、
   SSBOND、CRYST1、CONECT、TER、END 和 REMARK；插入后选中第一个可编辑
   字段。
+- 外观命令：`pdb-configure-residue-colors`、
+  `pdb-configure-field-colors`、`pdb-toggle-face-bold`、
+  `pdb-reset-colors` 和 `pdb-toggle-highlighting`；颜色可使用
+  `#RRGGBB` 或 Emacs 颜色名。
 
 ## 安装
 
@@ -139,7 +143,12 @@ Apache-2.0 许可证。
 `pdb-comment-face` 控制注释和元数据。其它 face 包括
 `pdb-record-face`、`pdb-atom-name-face`、
 `pdb-residue-acidic-face` 至 `pdb-residue-other-face`、
-`pdb-occupancy-face` 和 `pdb-bfactor-face`。
+`pdb-occupancy-face` 和 `pdb-bfactor-face`。记录类别 face 包括
+`pdb-header-face`、`pdb-primary-face`、`pdb-heterogen-face`、
+`pdb-secondary-face`、`pdb-connectivity-annotation-face`、
+`pdb-crystallographic-face`、`pdb-coordinate-record-face`、
+`pdb-connectivity-face`、`pdb-bookkeeping-face`；
+`pdb-model-number-face` 控制 MODEL/ENDMDL 编号。
 
 可用 `M-x list-colors-display` 查看可用颜色名。
 `pdb-font-lock-chunk-size` 控制 lazy fontification 的 chunk 大小，默认

@@ -133,6 +133,12 @@
      ["TER" (pdb-insert-template "ter") t]
      ["END" (pdb-insert-template "end") t]
      ["REMARK" (pdb-insert-template "remark") t])
+    ("Colors"
+     ["Configure residue color..." pdb-configure-residue-colors t]
+     ["Configure field color..." pdb-configure-field-colors t]
+     ["Toggle face bold..." pdb-toggle-face-bold t]
+     ["Reset PDB colors" pdb-reset-colors t]
+     ["Toggle highlighting" pdb-toggle-highlighting t])
     ("Miscellaneous"
      ["  Open in PyMOL"     pdb-view  t]
      ["  pdb-tools ..."    pdb-tools t]
@@ -1113,6 +1119,159 @@ TEMPLATE may be a template name or prefix from `pdb--record-templates'."
         (goto-char (+ base (length text))))
       (message "Inserted PDB template: %s" (nth 1 entry)))))
 
+
+(defconst pdb--residue-color-alist
+  '(("residue_acidic" . pdb-residue-acidic-face)
+    ("residue_basic" . pdb-residue-basic-face)
+    ("residue_polar" . pdb-residue-polar-face)
+    ("residue_nonpolar" . pdb-residue-nonpolar-face)
+    ("residue_aromatic" . pdb-residue-aromatic-face)
+    ("residue_special" . pdb-residue-special-face)
+    ("residue_nucleotide" . pdb-residue-nucleotide-face)
+    ("residue_ion" . pdb-residue-ion-face)
+    ("residue_water" . pdb-residue-water-face)
+    ("residue_other" . pdb-residue-other-face))
+  "Residue names and faces available for color customization.")
+
+(defconst pdb--field-color-alist
+  '(("atom_name" . pdb-atom-name-face)
+    ("atom_index" . pdb-atom-index-face)
+    ("coordinate" . pdb-coordinate-face)
+    ("chain_id" . pdb-chain-face)
+    ("comment" . pdb-comment-face)
+    ("number" . pdb-number-face)
+    ("keyword" . pdb-record-face))
+  "PDB field names and faces available for color customization.")
+
+(defconst pdb--bold-face-alist
+  (append pdb--residue-color-alist
+          '(("atom_name" . pdb-atom-name-face)
+            ("atom_index" . pdb-atom-index-face)
+            ("coordinate" . pdb-coordinate-face)
+            ("chain_id" . pdb-chain-face)))
+  "Faces whose bold weight can be customized.")
+
+(defconst pdb--all-pdb-faces
+  '(pdb-key1-face
+    pdb-comment-face
+    pdb-record-face
+    pdb-header-face
+    pdb-primary-face
+    pdb-heterogen-face
+    pdb-secondary-face
+    pdb-connectivity-annotation-face
+    pdb-crystallographic-face
+    pdb-coordinate-record-face
+    pdb-connectivity-face
+    pdb-bookkeeping-face
+    pdb-model-number-face
+    pdb-number-face
+    pdb-remark-number-face
+    pdb-atom-index-face
+    pdb-atom-name-face
+    pdb-altloc-face
+    pdb-chain-face
+    pdb-residue-number-face
+    pdb-icode-face
+    pdb-coordinate-face
+    pdb-occupancy-face
+    pdb-bfactor-face
+    pdb-segment-face
+    pdb-element-face
+    pdb-charge-face
+    pdb-residue-acidic-face
+    pdb-residue-basic-face
+    pdb-residue-polar-face
+    pdb-residue-nonpolar-face
+    pdb-residue-aromatic-face
+    pdb-residue-special-face
+    pdb-residue-nucleotide-face
+    pdb-residue-ion-face
+    pdb-residue-water-face
+    pdb-residue-other-face)
+  "All faces defined by `pdb-mode'.")
+
+(defun pdb--valid-color-p (color)
+  "Return non-nil if COLOR is a valid Emacs color string."
+  (and (stringp color)
+       (not (string-empty-p color))
+       (color-defined-p color)))
+
+(defun pdb--read-color (label)
+  "Read a valid color with prompt LABEL."
+  (let ((color (string-trim
+                (read-string (format "Color for %s (hex or name): " label)))))
+    (unless (pdb--valid-color-p color)
+      (user-error "Invalid color: %s" color))
+    color))
+
+(defun pdb--set-face-color (face color)
+  "Set FACE foreground to COLOR."
+  (set-face-attribute face nil :foreground color)
+  (message "Updated %s color to %s" face color))
+
+(defun pdb--face-color-entry (alist name)
+  "Return the face entry for NAME in ALIST or signal a user error."
+  (or (cdr (assoc name alist))
+      (user-error "Unknown name: %s" name)))
+
+(defun pdb-configure-residue-colors ()
+  "Choose a residue type and set its foreground color.
+The color may be a hex string such as #d2e7dc or an Emacs color name."
+  (interactive)
+  (let* ((name (completing-read
+                "Residue type: "
+                (mapcar #'car pdb--residue-color-alist)))
+         (face (pdb--face-color-entry pdb--residue-color-alist name))
+         (color (pdb--read-color name)))
+    (pdb--set-face-color face color)))
+
+(defun pdb-configure-field-colors ()
+  "Choose an atom-field category and set its foreground color."
+  (interactive)
+  (let* ((name (completing-read
+                "PDB field: "
+                (mapcar #'car pdb--field-color-alist)))
+         (face (pdb--face-color-entry pdb--field-color-alist name))
+         (color (pdb--read-color name)))
+    (pdb--set-face-color face color)))
+
+(defun pdb--set-face-bold (face bold)
+  "Set FACE weight to bold when BOLD is non-nil, else normal."
+  (set-face-attribute face nil :weight (if bold 'bold 'normal))
+  (message "%s is now %s" face (if bold "bold" "normal")))
+
+(defun pdb-toggle-face-bold ()
+  "Choose a configurable face and toggle its bold weight."
+  (interactive)
+  (let* ((name (completing-read
+                "Face: "
+                (mapcar #'car pdb--bold-face-alist)))
+         (face (pdb--face-color-entry pdb--bold-face-alist name))
+         (current (face-attribute face :weight nil t))
+         (bold (not (eq current 'bold))))
+    (unless (memq current '(bold normal))
+      (setq bold t))
+    (pdb--set-face-bold face bold)))
+
+(defun pdb--reset-pdb-faces ()
+  "Recalculate all PDB faces from their default face specs."
+  (dolist (face pdb--all-pdb-faces)
+    (face-spec-recalc face (selected-frame))))
+
+(defun pdb-reset-colors ()
+  "Reset all PDB face colors and weights to their defaults."
+  (interactive)
+  (when (y-or-n-p "Reset all PDB faces to defaults? ")
+    (pdb--reset-pdb-faces)
+    (message "PDB faces reset to defaults")))
+
+(defun pdb-toggle-highlighting ()
+  "Toggle font-lock highlighting in the current PDB buffer."
+  (interactive)
+  (font-lock-mode (if font-lock-mode 0 1))
+  (message "PDB highlighting %s"
+           (if font-lock-mode "enabled" "disabled")))
 
 (defun pdb--folding-ranges ()
   "Return foldable ranges as (START . END) 1-based line numbers."

@@ -53,6 +53,10 @@ Original project page:
   HEADER, TITLE, COMPND, SOURCE, ATOM, HETATM, MODEL/ENDMDL, HELIX,
   SHEET, SSBOND, CRYST1, CONECT, TER, END, and REMARK; insertion
   selects the first editable field.
+- Appearance commands: `pdb-configure-residue-colors`,
+  `pdb-configure-field-colors`, `pdb-toggle-face-bold`,
+  `pdb-reset-colors`, and `pdb-toggle-highlighting`; colors accept
+  `#RRGGBB` or Emacs color names.
 
 ## Installation
 
@@ -161,7 +165,12 @@ Faces can be customized directly, for example:
 `pdb-coordinate-face`; `pdb-comment-face` themes comments and metadata.
 Other faces include `pdb-record-face`, `pdb-atom-name-face`,
 `pdb-residue-acidic-face` through `pdb-residue-other-face`,
-`pdb-occupancy-face`, and `pdb-bfactor-face`.
+`pdb-occupancy-face`, and `pdb-bfactor-face`.  Record-category faces
+are `pdb-header-face`, `pdb-primary-face`, `pdb-heterogen-face`,
+`pdb-secondary-face`, `pdb-connectivity-annotation-face`,
+`pdb-crystallographic-face`, `pdb-coordinate-record-face`,
+`pdb-connectivity-face`, and `pdb-bookkeeping-face`;
+`pdb-model-number-face` styles MODEL/ENDMDL numbers.
 
 Use `M-x list-colors-display` to inspect available color names.
 `pdb-font-lock-chunk-size` controls the lazy fontification chunk size
