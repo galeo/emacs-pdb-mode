@@ -33,7 +33,8 @@ undo 都可正常使用。该模式还支持可选的外部 `pdb-tools` 集成�
   结构/实验 REMARK、MODEL/ENDMDL 不匹配、HEADER/END 记录和过短的
   ATOM/HETATM 记录；`pdb-validate-file` 在独立 buffer 中列出问题。
 - 分段折叠（`pdb-fold-toggle`、`pdb-fold-all`、`pdb-unfold-all`）
-  与 Imenu 索引：header、model、chain、residue、helix 和 sheet。
+  与层级化 Imenu 索引：Model -> Chain -> Residue -> Atom，以及
+  Header、Helix、Sheet 条目。
 - 插入 PDB 记录模板（`pdb-insert-template`、`C-c C-i`）：HEADER、
   TITLE、COMPND、SOURCE、ATOM、HETATM、MODEL/ENDMDL、HELIX、SHEET、
   SSBOND、CRYST1、CONECT、TER、END 和 REMARK；插入后选中第一个可编辑

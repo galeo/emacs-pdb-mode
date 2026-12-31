@@ -1136,56 +1136,75 @@ TEMPLATE may be a template name or prefix from `pdb--record-templates'."
       (delete-overlay ov)))
   (message "Unfolded all PDB sections"))
 
+(defun pdb--imenu-reverse-tree (entries)
+  "Reverse child lists in nested Imenu ENTRIES."
+  (mapcar
+   (lambda (entry)
+     (if (and (consp entry)
+              (consp (cdr entry))
+              (listp (cdr entry)))
+         (cons (car entry)
+               (pdb--imenu-reverse-tree (cdr entry)))
+       entry))
+   (nreverse entries)))
+
 (defun pdb--imenu-index ()
-  "Return an Imenu index for the current PDB buffer."
+  "Return a hierarchical Imenu index for the current PDB buffer.
+The tree maps Model -> Chain -> Residue -> Atom, with Header, Helix,
+and Sheet entries at the top level."
   (let* ((lines (pdb--buffer-lines))
          (n (length lines))
          (i 0)
          (entries nil)
-         (model nil)
+         (current-model nil)
          (current-chain nil)
-         (last-residue nil))
+         (current-chain-id nil)
+         (current-residue nil)
+         (last-residue-key nil))
     (while (< i n)
       (let* ((line (aref lines i))
              (record (pdb--line-record line))
              (pos (pdb--line-beg-pos (1+ i))))
-        (pcase record
-          ("HEADER"
-           (let ((desc
-                  (string-trim (pdb--line-columns
-                                line 6 (length line)))))
-             (push (cons (if (string-empty-p desc)
-                             "Header"
-                           (concat "Header: " desc))
-                         pos)
-                   entries)))
-          ("MODEL"
-           (let* ((num (string-trim
-                        (pdb--line-columns line 10 14)))
-                  (name (format "Model %s"
-                                (if (string-empty-p num) "?" num))))
-             (setq model name
-                   current-chain nil
-                   last-residue nil)
-             (push (cons name pos) entries)))
-          ("ENDMDL"
-           (setq model nil
-                 current-chain nil
-                 last-residue nil))
-          ("HELIX"
-           (let ((id (string-trim
-                      (pdb--line-columns line 7 10))))
-             (push (cons (concat "Helix " id) pos) entries)))
-          ("SHEET"
-           (let ((strand (string-trim
-                           (pdb--line-columns line 7 10)))
-                 (sheet (string-trim
-                         (pdb--line-columns line 11 14))))
-             (push (cons (format "Sheet %s Strand %s" sheet strand)
-                         pos)
-                   entries)))
-          (_ nil))
-        (when (member record '("ATOM" "HETATM"))
+        (cond
+         ((equal record "HEADER")
+          (let ((desc (string-trim
+                       (pdb--line-columns line 6 (length line)))))
+            (push (cons (if (string-empty-p desc)
+                            "Header"
+                          (concat "Header: " desc))
+                        pos)
+                  entries)))
+         ((equal record "MODEL")
+          (let* ((num (string-trim
+                       (pdb--line-columns line 10 14)))
+                 (name (format "Model %s"
+                               (if (string-empty-p num) "?" num)))
+                 (model-entry (cons name nil)))
+            (push model-entry entries)
+            (setq current-model model-entry
+                  current-chain nil
+                  current-chain-id nil
+                  current-residue nil
+                  last-residue-key nil)))
+         ((equal record "ENDMDL")
+          (setq current-model nil
+                current-chain nil
+                current-chain-id nil
+                current-residue nil
+                last-residue-key nil))
+         ((equal record "HELIX")
+          (let ((id (string-trim
+                     (pdb--line-columns line 7 10))))
+            (push (cons (concat "Helix " id) pos) entries)))
+         ((equal record "SHEET")
+          (let ((strand (string-trim
+                         (pdb--line-columns line 7 10)))
+                (sheet (string-trim
+                        (pdb--line-columns line 11 14))))
+            (push (cons (format "Sheet %s Strand %s" sheet strand)
+                        pos)
+                  entries)))
+         ((member record '("ATOM" "HETATM"))
           (let* ((chain-id (string-trim
                             (pdb--line-columns line 21 22)))
                  (chain-name (if (string-empty-p chain-id)
@@ -1195,22 +1214,35 @@ TEMPLATE may be a template name or prefix from `pdb--record-templates'."
                             (pdb--line-columns line 17 20)))
                  (res-seq (string-trim
                            (pdb--line-columns line 22 26)))
-                 (prefix (if model (concat model " / ") "")))
-            (when (not (equal chain-id current-chain))
-              (setq current-chain chain-id
-                    last-residue nil)
-              (push (cons (concat prefix "Chain " chain-name) pos)
-                    entries))
-            (let ((residue-key
-                   (concat chain-id "|" res-name "|" res-seq)))
-              (when (not (equal residue-key last-residue))
-                (setq last-residue residue-key)
-                (push (cons (concat prefix "Chain " chain-name
-                                    " / " res-name " " res-seq)
-                            pos)
-                      entries)))))
+                 (atom-name (string-trim
+                             (pdb--line-columns line 12 16)))
+                 (residue-key (concat res-name " " res-seq)))
+            (when (or (null current-chain)
+                      (not (equal chain-id current-chain-id)))
+              (let ((chain-entry
+                     (cons (concat "Chain " chain-name) nil)))
+                (if current-model
+                    (setcdr current-model
+                            (cons chain-entry (cdr current-model)))
+                  (push chain-entry entries))
+                (setq current-chain chain-entry
+                      current-chain-id chain-id
+                      current-residue nil
+                      last-residue-key nil)))
+            (when (not (equal residue-key last-residue-key))
+              (let ((residue-entry (cons residue-key nil)))
+                (setcdr current-chain
+                        (cons residue-entry (cdr current-chain)))
+                (setq current-residue residue-entry
+                      last-residue-key residue-key)))
+            (setcdr current-residue
+                    (cons (cons (if (string-empty-p atom-name)
+                                    "Atom"
+                                  atom-name)
+                                pos)
+                          (cdr current-residue))))))
         (setq i (1+ i))))
-    (nreverse entries)))
+    (pdb--imenu-reverse-tree entries)))
 
 (defun pdb--collect-diagnostics ()
   "Return PDB validation issues as (LINE MESSAGE SEVERITY CODE) lists."

@@ -44,8 +44,9 @@ Original project page:
   MODEL/ENDMDL mismatches, HEADER/END records, and short ATOM/HETATM
   records; `pdb-validate-file` lists issues in a separate buffer.
 - Section folding (`pdb-fold-toggle`, `pdb-fold-all`,
-  `pdb-unfold-all`) and an Imenu index for header, model, chain,
-  residue, helix, and sheet entries.
+  `pdb-unfold-all`) and a hierarchical Imenu index mapping
+  Model -> Chain -> Residue -> Atom, plus Header, Helix, and Sheet
+  entries.
 - Insert PDB record templates (`pdb-insert-template`, `C-c C-i`) for
   HEADER, TITLE, COMPND, SOURCE, ATOM, HETATM, MODEL/ENDMDL, HELIX,
   SHEET, SSBOND, CRYST1, CONECT, TER, END, and REMARK; insertion
