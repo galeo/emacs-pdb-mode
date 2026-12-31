@@ -61,6 +61,9 @@ Original project page:
   `-` and `_` are word constituents for residue/atom fields; and
   `pdb-enable-electric-pairs` enables automatic `[]`, `()`, `""`,
   and `''` pairing.
+- Automatic filename association for `.pdb`, `*.pdb.*`, and
+  `#*.pdb.*#`; `auto-mode-alist` entries are added when the mode
+  loads.
 
 ## Installation
 
@@ -89,8 +92,10 @@ network access and a four-character alphanumeric PDB ID.
 ```
 
 This registers `pdb-mode` for `.pdb` files and defers loading until a
-PDB file or the `PDB` menu is used.  `pdb-tools` is still loaded lazily
-when `C-c C-p` or `M-x pdb-tools` is first invoked.
+PDB file or the `PDB` menu is used.  Loading `pdb-mode` automatically
+adds `.pdb`, `*.pdb.*`, and `#*.pdb.*#` associations to
+`auto-mode-alist`.  `pdb-tools` is still loaded lazily when `C-c C-p`
+or `M-x pdb-tools` is first invoked.
 
 ## Key bindings
 

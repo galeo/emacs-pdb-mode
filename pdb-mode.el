@@ -39,7 +39,8 @@
 ;;
 ;; (load-file "/path/to/pdb-mode.el")
 ;; (setq pdb-pymol-executable "/usr/bin/pymol")
-;; (add-to-list 'auto-mode-alist '("\\.pdb\\'" . pdb-mode))
+;; (add-to-list 'auto-mode-alist
+;;              (cons (rx "." (or "pdb" "PDB") eol) #'pdb-mode))
 ;;
 
 ;;; Code:
@@ -665,6 +666,21 @@ For amino acids from their three-letter code.")
     ("MASTER" . pdb-bookkeeping-face)
     ("END" . pdb-bookkeeping-face))
   "Face used for each PDB record category.")
+
+(defconst pdb-auto-mode-patterns
+  (list
+   (cons (rx "#" (zero-or-more nonl) "." (or "pdb" "PDB") "."
+             (zero-or-more nonl) "#" eol)
+         'pdb-mode)
+   (cons (rx (zero-or-more nonl) "." (or "pdb" "PDB") "."
+             (zero-or-more nonl) eol)
+         'pdb-mode)
+   (cons (rx "." (or "pdb" "PDB") eol)
+         'pdb-mode))
+  "File name patterns associated with `pdb-mode'.")
+
+(dolist (entry pdb-auto-mode-patterns)
+  (add-to-list 'auto-mode-alist entry))
 
 (defconst pdb-record-descriptions
   '(("HEADER" . "Classification, deposition date, and entry ID.")

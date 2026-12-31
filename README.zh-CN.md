@@ -48,6 +48,8 @@ undo 都可正常使用。该模式还支持可选的外部 `pdb-tools` 集成�
 - 编辑语法：`REMARK` 行按注释处理，支持 `comment-dwim`；`-` 和 `_`
   作为 word constituent；`pdb-enable-electric-pairs` 可自动配对
   `[]`、`()`、`""` 和 `''`。
+- 加载时自动把 `.pdb`、`*.pdb.*` 和 `#*.pdb.*#` 文件名关联到
+  `pdb-mode`，并加入 `auto-mode-alist`。
 
 ## 安装
 
@@ -75,8 +77,9 @@ undo 都可正常使用。该模式还支持可选的外部 `pdb-tools` 集成�
 ```
 
 该配置会把 `.pdb` 文件关联到 `pdb-mode`，并延迟到打开 PDB 文件或使用
-`PDB` 菜单时才加载。`pdb-tools` 仍会在首次执行 `C-c C-p` 或
-`M-x pdb-tools` 时按需加载。
+`PDB` 菜单时才加载。加载 `pdb-mode` 时会自动把 `.pdb`、`*.pdb.*` 和
+`#*.pdb.*#` 关联加入 `auto-mode-alist`。`pdb-tools` 仍会在首次执行
+`C-c C-p` 或 `M-x pdb-tools` 时按需加载。
 
 ## 快捷键
 
